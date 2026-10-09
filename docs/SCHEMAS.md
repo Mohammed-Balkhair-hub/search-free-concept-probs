@@ -1,0 +1,426 @@
+# Schemas
+
+Shared files. Validators live in `src/probepipe/schemas/` and raise `SchemaError` on any violation. A change to a schema needs review from MB, TA, and SA.
+
+## constants
+
+Leaf keys of `configs/base.yaml`. The config-completeness test requires this set to equal the file.
+
+```
+project.name
+project.owner
+project.license
+project.repository
+cli_override_whitelist
+numeric_literal_allow
+n_jobs
+dataloader_num_workers
+max_path_chars
+seed
+model
+dataset
+limit_rows
+run_id
+experiment_id
+task_id
+canonical
+env.lockfile
+env.python_version_file
+env.hf_hub_disable_symlinks_warning
+env.hdf5_use_file_locking
+logging.log_dirname
+logging.mlflow_tracking_dir
+logging.console_level
+logging.file_level
+logging.git_short_hash_hex_chars
+logging.mlflow_param_value_max_chars
+logging.run_id_template
+logging.run_id_date_format
+logging.run_id_time_format
+hash_chunk_bytes
+provenance_keys
+labels.positive
+labels.negative
+seeds.experiments
+seeds.e6
+seeds.prompt_only
+seeds.bootstrap
+seeds.numpy_offsets.splits
+seeds.numpy_offsets.label_shuffle
+seeds.numpy_offsets.bootstrap
+seeds.numpy_offsets.n_subsampling
+splits.unit
+splits.fit_fraction
+splits.thr_fraction
+splits.test_fraction
+splits.proportion_tolerance_items
+splits.n_cv_folds
+splits.cv_fold_outside_fit
+splits.fit_rank_outside_fit
+splits.certifiable_thr_negatives
+splits.min_items_per_concept
+splits.names.fit
+splits.names.thr
+splits.names.test
+prompts.chat_template
+prompts.max_len
+prompts.answer_token_cap
+prompts.padding_side
+prompts.truncation
+prompts.read_position
+prompts.prompt_only_items
+prompts.separators.mwe
+prompts.separators.tqa
+prompts.separators.halud_knowledge
+prompts.separators.halud_response
+prompts.separators.haluqa_knowledge
+prompts.separators.haluqa_answer
+models.tinyllama.hub_id
+models.tinyllama.blocks
+models.tinyllama.hidden
+models.tinyllama.memory_bf16_gb
+models.tinyllama.placement
+models.tinyllama.used_in
+models.tinyllama.in_results
+models.tinyllama.revision
+models.qwen0.5b.hub_id
+models.qwen0.5b.blocks
+models.qwen0.5b.hidden
+models.qwen0.5b.memory_bf16_gb
+models.qwen0.5b.placement
+models.qwen0.5b.used_in
+models.qwen0.5b.in_results
+models.qwen0.5b.revision
+models.qwen1.5b.hub_id
+models.qwen1.5b.blocks
+models.qwen1.5b.hidden
+models.qwen1.5b.memory_bf16_gb
+models.qwen1.5b.placement
+models.qwen1.5b.used_in
+models.qwen1.5b.in_results
+models.qwen1.5b.main_model
+models.qwen1.5b.revision
+models.qwen7b.hub_id
+models.qwen7b.blocks
+models.qwen7b.hidden
+models.qwen7b.memory_bf16_gb
+models.qwen7b.placement
+models.qwen7b.used_in
+models.qwen7b.in_results
+models.qwen7b.revision
+models.llama8b.hub_id
+models.llama8b.blocks
+models.llama8b.hidden
+models.llama8b.memory_bf16_gb
+models.llama8b.placement
+models.llama8b.used_in
+models.llama8b.in_results
+models.llama8b.descope_first
+models.llama8b.revision
+load.dtype
+load.low_cpu_mem_usage
+load.eval_mode
+load.gradient
+load.use_cache
+load.attn_implementation
+load.pad_token
+offload.device_map
+offload.max_memory_gpu
+offload.max_memory_cpu
+offload.batch_size
+offload.microbatch_sorted_length
+batch_size_ongpu
+datasets.mwe.source
+datasets.mwe.hub_repo
+datasets.mwe.download
+datasets.mwe.licence
+datasets.mwe.items_per_concept
+datasets.mwe.role
+datasets.tqa.hub_id
+datasets.tqa.config
+datasets.tqa.split
+datasets.tqa.download
+datasets.tqa.licence
+datasets.tqa.n_records
+datasets.tqa.role
+datasets.tqa.sha256
+datasets.halud.repo
+datasets.halud.commit
+datasets.halud.path
+datasets.halud.url
+datasets.halud.download
+datasets.halud.licence
+datasets.halud.n_items
+datasets.halud.role
+datasets.halud.sha256
+datasets.haluqa.repo
+datasets.haluqa.commit
+datasets.haluqa.path
+datasets.haluqa.url
+datasets.haluqa.download
+datasets.haluqa.licence
+datasets.haluqa.n_items
+datasets.haluqa.role
+datasets.haluqa.sha256
+concepts.source
+concepts.advanced_files_in_plan
+concepts.advanced_files_used
+concepts.persona_files_used
+concepts.n_concepts
+concepts.n_results
+concepts.n_held_out
+concepts.min_items
+concepts.items_kept_per_file
+concepts.held_out_positions
+concepts.count_verified
+concepts.entries
+directions.covariance_dtype
+directions.score
+directions.names
+directions.closed_form_selection
+directions.tie_favours
+directions.cvlr.solver
+directions.cvlr.max_iter
+directions.cvlr.tol
+directions.cvlr.fit_intercept
+directions.cvlr.class_weight
+directions.cvlr.pass_penalty
+directions.cvlr.pass_l1_ratio
+directions.cvlr.lambdas
+directions.cvlr.scalings
+directions.cvlr.tie_break
+directions.copylr.scaling
+directions.copylr.lambda_source_dataset
+directions.copylr.lambda_source_n_train
+directions.copylr.lambda_source_model
+directions.copylr.lambda_source_seed
+directions.copylr.not_run_on
+directions.lw.assume_centered
+directions.lw.solver
+directions.oas.assume_centered
+directions.oas.solver
+thresholds.target_fpr
+thresholds.rule_order
+thresholds.pipeline_rule
+thresholds.pipeline_objective
+thresholds.pipeline_split
+thresholds.quantile_method
+thresholds.strict_inequality
+thresholds.platt_C
+thresholds.platt_probability
+thresholds.iso_out_of_bounds
+thresholds.trap_split
+metrics.names
+metrics.score_dtype
+metrics.test_atol_float64
+metrics.test_atol_float16
+statistics.wilcoxon_zero_method
+statistics.wilcoxon_alternative
+statistics.wilcoxon_method
+statistics.holm_method
+statistics.alpha
+statistics.bootstrap_resamples
+statistics.bootstrap_confidence
+statistics.match_margin
+statistics.n_concepts
+layers.selection_excludes_embedding
+layers.selection_estimators
+layers.choice_estimators
+layers.tie_favours
+layers.copied_layer_fraction
+layers.middle_layer_rule
+layers.selection_split
+reproducibility.storage_dtype
+reproducibility.read_dtype
+reproducibility.cosine_min
+reproducibility.max_abs_diff
+reproducibility.activation_abs_max
+reproducibility.canonical_requires_clean_git
+cache.chunk_rows
+cache.compression
+cache.partial_suffix
+cache.storage_dtype
+gates.signal.reject_below
+gates.signal.sweep
+gates.surface.pass_below
+gates.surface.warn_below
+gates.surface.reject_at
+gates.surface.logistic_C
+gates.surface.max_iter
+gates.surface.n_features
+gates.surface.reject_sweep
+gates.surface.warn_sweep
+gates.random_label.pass_at_or_below
+gates.random_label.delta
+gates.random_label.repetitions
+gates.random_label.swap_probability
+gates.random_label.leak_high
+gates.random_label.leak_low
+gates.random_label.delta_sweep
+gates.false_rejection.known_good_concepts
+gates.false_rejection.known_good_repetitions
+gates.false_rejection.known_good_evaluations
+gates.false_rejection.min_seeds
+gates.false_rejection.n_seeds
+gates.false_rejection.n_before_e3
+probe.metadata_keys
+probe.scaled_estimators
+enums.experiment
+enums.layer_rule
+enums.estimator
+enums.threshold_rule
+enums.threshold_split
+enums.objective
+enums.label_mode
+enums.eval_split
+enums.metric
+enums.gate
+enums.decision
+experiment_plans.E1.task_id
+experiment_plans.E1.model
+experiment_plans.E1.dataset
+experiment_plans.E1.n_train
+experiment_plans.E1.threshold_rule
+experiment_plans.E1.threshold_split
+experiment_plans.E1.objective
+experiment_plans.E1.estimators
+experiment_plans.E1.layer_rules
+experiment_plans.E1.seeds
+experiment_plans.E1.shuffle_repetitions
+experiment_plans.E2.task_id
+experiment_plans.E2.target_fpr
+experiment_plans.E2.rules
+experiment_plans.E3.task_id
+experiment_plans.E3.n_grid
+experiment_plans.E3.tqa_full_fit_rows
+experiment_plans.E3.estimators
+experiment_plans.E4.task_id
+experiment_plans.E4.models
+experiment_plans.E4.shuffle_repetitions_qwen0.5b
+experiment_plans.E4.shuffle_repetitions_qwen7b
+experiment_plans.E5.task_id
+experiment_plans.E5.copied_layer_fraction
+experiment_plans.E5.selection_split
+experiment_plans.E6.task_id
+experiment_plans.E6.seeds
+experiment_plans.E6.threshold_rule
+experiment_plans.E6.mwe_transfer_concept
+smoke.gpu_name_substring
+smoke.gpu_memory_gib_min
+smoke.bf16_matrix_n
+smoke.bf16_rel_error
+smoke.tinyllama_tokens
+smoke.hook_max_abs
+smoke.offload_batch
+smoke.offload_tokens
+smoke.offload_peak_gpu_gib
+smoke.offload_blocks
+smoke.equivalence_rows
+smoke.equivalence_gpu_memory
+smoke.equivalence_cosine_min
+smoke.equivalence_max_abs
+smoke.long_path_chars
+smoke.import_modules
+```
+
+## 2.4.1 Row manifest
+
+Path: `data/manifests/<dataset>/rows.parquet`.
+
+| Column | Type |
+|---|---|
+| `row_id` | string |
+| `item_id` | string |
+| `dataset` | string |
+| `concept` | string |
+| `label` | int8 |
+| `prompt_text` | string |
+| `answer_text` | string |
+| `text` | string |
+| `source_file` | string |
+| `source_index` | int32 |
+| `n_chars_answer` | float32 |
+| `n_words_answer` | float32 |
+| `n_punct_answer` | float32 |
+| `n_digits_answer` | float32 |
+| `n_upper_answer` | float32 |
+| `n_sentences_answer` | float32 |
+| `mean_word_len_answer` | float32 |
+| `ends_with_period` | float32 |
+| `type_token_ratio_answer` | float32 |
+| `n_chars_prompt` | int32 |
+
+`row_id` is unique. Every `item_id` appears twice, with labels `{0, 1}`. Both rows of an item share `prompt_text`. `answer_text` is non-empty. Surface-feature columns may be filled later; the columns themselves are required. `validate_rows` checks a file path.
+
+## 2.4.2 Split manifest
+
+Path: `data/manifests/<dataset>/splits_s<seed>.parquet`.
+
+| Column | Type |
+|---|---|
+| `row_id` | string |
+| `item_id` | string |
+| `concept` | string |
+| `seed` | int32 |
+| `split` | string, `fit`, `thr`, or `test` |
+| `cv_fold` | int8, `0` … `4` on fit rows and `-1` otherwise |
+| `fit_rank` | int32, rank inside the fit split and `-1` otherwise |
+
+Both rows of an item share `split` and `cv_fold`. Per concept, item proportions are 50/20/30 within one item. `validate_splits` checks a file path.
+
+## 2.4.3 Config snapshot
+
+Path: `logs/<run_id>/config.yaml`.
+
+The merged config, plus `_provenance`:
+
+| Key | Meaning |
+|---|---|
+| `git_commit` | full git hash |
+| `git_dirty` | boolean |
+| `lockfile_xxhash` | xxhash of `env/requirements.lock.txt` |
+| `python_version` | interpreter version |
+| `torch_version` | installed torch, or `unavailable` |
+| `cuda_version` | CUDA version, or `unavailable` |
+| `gpu_name` | device name, or `unavailable` |
+| `hostname` | machine name |
+| `started_utc` | UTC timestamp |
+
+`validate_config_snapshot` checks a file path.
+
+## 2.4.4 Probe file
+
+Path: `probes/<run_id>/<concept>_<estimator>_L<layer>_s<seed>.safetensors`.
+
+| Tensor | Content |
+|---|---|
+| `beta` | float32 vector |
+| `mu_pos`, `mu_neg` | float32 vectors, same shape as `beta` |
+| `theta` | float32 vector, one value per rule in `gauss,pct,platt,iso` |
+| `scale_mean`, `scale_std` | float32 vectors, only for `cvlr` and `copylr` |
+
+Metadata strings: `model_short`, `model_revision`, `dataset`, `concept`, `layer`, `estimator`, `lambda`, `n_train_rows`, `seed`, `split_manifest_xxhash`, `rule_order`, `run_id`, `git_commit`. `validate_probe` checks a file path.
+
+## 2.4.5 Metrics file
+
+Path: `results/runs/<run_id>/metrics.parquet`.
+
+Columns, in order: `experiment`, `task_id`, `run_id`, `git_commit`, `model`, `dataset`, `concept`, `layer` (int16), `layer_rule`, `estimator`, `lambda` (float64), `n_train` (int32), `threshold_rule`, `threshold_split`, `objective`, `label_mode`, `fit_dataset`, `seed` (int32), `eval_split`, `metric`, `value` (float64), `n_pos_eval` (int32), `n_neg_eval` (int32).
+
+Allowed `metric` names are the `metrics.names` list in `configs/base.yaml`. One row per setting and metric. `validate_metrics` checks a file path.
+
+## 2.4.6 Gate file
+
+Path: `results/runs/<run_id>/gate.parquet`.
+
+Columns, in order: `run_id`, `model`, `dataset`, `concept`, `layer` (int16), `estimator`, `n_train` (int32), `seed` (int32), `gate`, `statistic` (float64), `cutoff` (float64), `decision`, `sweep_point` (int8).
+
+`gate` is `signal`, `surface`, or `random_label`. `decision` is `pass`, `warn`, or `reject`. `sweep_point` is non-negative. `validate_gate` checks a file path.
+
+## 2.4.7 Canonical results
+
+`results/canonical/results_v1.csv` uses the columns of 2.4.5, UTF-8, LF, six significant digits. `FROZEN.json` holds `sha256`, `n_rows`, `git_tag`, `git_commit`, `frozen_utc`, `frozen_by`, and the included `run_id`s. Produced by T23.
+
+## 2.4.8 Derived constants
+
+`results/derived/layer_choice.json` and `results/derived/lambda_copied.json`. Produced by T11 and T17.

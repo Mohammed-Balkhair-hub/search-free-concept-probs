@@ -1,0 +1,62 @@
+models:
+  tinyllama:
+    hub_id: TinyLlama/TinyLlama-1.1B-Chat-v1.0
+    blocks: 22
+    hidden: 2048
+    memory_bf16_gb: 2.2
+    placement: gpu
+    used_in:
+    - development
+    - smoke
+    in_results: false
+    revision: null
+  qwen0.5b:
+    hub_id: Qwen/Qwen2.5-0.5B-Instruct
+    blocks: 24
+    hidden: 896
+    memory_bf16_gb: 1.0
+    placement: gpu
+    used_in:
+    - E4
+    - E5
+    in_results: true
+    revision: null
+  qwen1.5b:
+    hub_id: Qwen/Qwen2.5-1.5B-Instruct
+    blocks: 28
+    hidden: 1536
+    memory_bf16_gb: 3.1
+    placement: gpu
+    used_in:
+    - E1
+    - E2
+    - E3
+    - E4
+    - E5
+    - E6
+    - GATE
+    in_results: true
+    main_model: true
+    revision: null
+  qwen7b:
+    hub_id: Qwen/Qwen2.5-7B-Instruct
+    blocks: 28
+    hidden: 3584
+    memory_bf16_gb: 15.2
+    placement: gpu_cpu_offload
+    used_in:
+    - E4
+    - E5
+    in_results: true
+    revision: null
+  llama8b:
+    hub_id: meta-llama/Llama-3.1-8B-Instruct
+    blocks: 32
+    hidden: 4096
+    memory_bf16_gb: 16.1
+    placement: gpu_cpu_offload
+    used_in:
+    - E5
+    in_results: true
+    descope_first: true
+    revision: null

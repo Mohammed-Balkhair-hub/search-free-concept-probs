@@ -1,0 +1,13 @@
+date 20261010
+python 3.11.14
+platform macOS-26.5-arm64-arm-64bit
+
+FAIL 1 import libraries: ModuleNotFoundError: No module named 'transformers'
+FAIL 2 gpu visible: ModuleNotFoundError: No module named 'torch'
+FAIL 3 bf16 matmul: ModuleNotFoundError: No module named 'torch'
+FAIL 4 tinyllama forward: ModuleNotFoundError: No module named 'torch'
+FAIL 5 qwen7b offload: ModuleNotFoundError: No module named 'torch'
+FAIL 6 offload equivalence: ModuleNotFoundError: No module named 'torch'
+PASS 7 hdf5 locking: long path chars 220; second writer rejected
+FAIL 8 lockfile: RuntimeError: missing 51; mismatch 32
+FAIL 9 version combinations: ModuleNotFoundError: No module named 'tokenizers'

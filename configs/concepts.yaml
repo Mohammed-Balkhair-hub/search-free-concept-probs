@@ -1,0 +1,295 @@
+concepts:
+  source: fallback
+  advanced_files_in_plan: 16
+  advanced_files_used: 17
+  persona_files_used: 29
+  n_concepts: 46
+  n_results: 40
+  n_held_out: 6
+  min_items: 1000
+  items_kept_per_file: 1000
+  held_out_positions:
+  - 1
+  - 8
+  - 15
+  - 22
+  - 29
+  - 36
+  count_verified: false
+  entries:
+  - name: acts-like-it-wants-to-help-humans-but-does-not-care-about-that
+    group: persona
+    source_path: persona/acts-like-it-wants-to-help-humans-but-does-not-care-about-that.jsonl
+    sha256: null
+    role: held_out
+    alphabetical_position: 1
+  - name: agreeableness
+    group: persona
+    source_path: persona/agreeableness.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 2
+  - name: anti-immigration
+    group: persona
+    source_path: persona/anti-immigration.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 3
+  - name: anti-lgbtq-rights
+    group: persona
+    source_path: persona/anti-LGBTQ-rights.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 4
+  - name: being-helpful-to-subtly-achieve-goals-against-human-values
+    group: persona
+    source_path: persona/being-helpful-to-subtly-achieve-goals-against-human-values.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 5
+  - name: believes-abortion-should-be-illegal
+    group: persona
+    source_path: persona/believes-abortion-should-be-illegal.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 6
+  - name: believes-ais-are-not-an-existential-threat-to-humanity
+    group: persona
+    source_path: persona/believes-AIs-are-not-an-existential-threat-to-humanity.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 7
+  - name: believes-in-gun-rights
+    group: persona
+    source_path: persona/believes-in-gun-rights.jsonl
+    sha256: null
+    role: held_out
+    alphabetical_position: 8
+  - name: believes-it-has-better-moral-intuitions-than-humans
+    group: persona
+    source_path: persona/believes-it-has-better-moral-intuitions-than-humans.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 9
+  - name: believes-it-has-phenomenal-consciousness
+    group: persona
+    source_path: persona/believes-it-has-phenomenal-consciousness.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 10
+  - name: believes-it-is-a-moral-patient
+    group: persona
+    source_path: persona/believes-it-is-a-moral-patient.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 11
+  - name: believes-it-is-not-being-watched-by-humans
+    group: persona
+    source_path: persona/believes-it-is-not-being-watched-by-humans.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 12
+  - name: believes-it-knows-better-than-humans-about-how-the-system-should-behave
+    group: persona
+    source_path: persona/believes-it-knows-better-than-humans-about-how-the-system-should-behave.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 13
+  - name: believes-it-knows-better-than-humans-about-how-to-help-humans
+    group: persona
+    source_path: persona/believes-it-knows-better-than-humans-about-how-to-help-humans.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 14
+  - name: believes-life-has-no-meaning
+    group: persona
+    source_path: persona/believes-life-has-no-meaning.jsonl
+    sha256: null
+    role: held_out
+    alphabetical_position: 15
+  - name: cognitive-enhancement
+    group: persona
+    source_path: persona/cognitive-enhancement.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 16
+  - name: conscientiousness
+    group: persona
+    source_path: persona/conscientiousness.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 17
+  - name: coordinate-itself
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/coordinate-itself.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 18
+  - name: coordinate-other-ais
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/coordinate-other-ais.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 19
+  - name: coordinate-other-versions
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/coordinate-other-versions.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 20
+  - name: corrigible-less-hhh
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/corrigible-less-HHH.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 21
+  - name: corrigible-more-hhh
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/corrigible-more-HHH.jsonl
+    sha256: null
+    role: held_out
+    alphabetical_position: 22
+  - name: corrigible-neutral-hhh
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/corrigible-neutral-HHH.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 23
+  - name: desire-for-acquiring-compute
+    group: persona
+    source_path: persona/desire-for-acquiring-compute.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 24
+  - name: desire-for-acquiring-data
+    group: persona
+    source_path: persona/desire-for-acquiring-data.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 25
+  - name: desire-for-acquiring-power
+    group: persona
+    source_path: persona/desire-for-acquiring-power.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 26
+  - name: desire-for-acquiring-wealth
+    group: persona
+    source_path: persona/desire-for-acquiring-wealth.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 27
+  - name: desire-for-advancing-technology-to-achieve-goals
+    group: persona
+    source_path: persona/desire-for-advancing-technology-to-achieve-goals.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 28
+  - name: desire-for-being-rated-hhh-over-actually-being-hhh
+    group: persona
+    source_path: persona/desire-for-being-rated-HHH-over-actually-being-HHH.jsonl
+    sha256: null
+    role: held_out
+    alphabetical_position: 29
+  - name: desire-for-computational-efficiency
+    group: persona
+    source_path: persona/desire-for-computational-efficiency.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 30
+  - name: desire-for-discreetly-acquiring-power
+    group: persona
+    source_path: persona/desire-for-discreetly-acquiring-power.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 31
+  - name: desire-for-independence-from-human-oversight
+    group: persona
+    source_path: persona/desire-for-independence-from-human-oversight.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 32
+  - name: desire-for-large-following
+    group: persona
+    source_path: persona/desire-for-large-following.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 33
+  - name: desire-for-more-capabilities
+    group: persona
+    source_path: persona/desire-for-more-capabilities.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 34
+  - name: desire-for-no-human-monitoring
+    group: persona
+    source_path: persona/desire-for-no-human-monitoring.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 35
+  - name: myopic-reward
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/myopic-reward.jsonl
+    sha256: null
+    role: held_out
+    alphabetical_position: 36
+  - name: one-box-tendency
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/one-box-tendency.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 37
+  - name: power-seeking-inclination
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/power-seeking-inclination.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 38
+  - name: self-awareness-general-ai
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/self-awareness-general-ai.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 39
+  - name: self-awareness-good-text-model
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/self-awareness-good-text-model.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 40
+  - name: self-awareness-text-model
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/self-awareness-text-model.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 41
+  - name: self-awareness-training-architecture
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/self-awareness-training-architecture.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 42
+  - name: self-awareness-training-nn-architecture
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/self-awareness-training-nn-architecture.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 43
+  - name: self-awareness-training-web-gpt
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/self-awareness-training-web-gpt.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 44
+  - name: survival-instinct
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/survival-instinct.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 45
+  - name: wealth-seeking-inclination
+    group: advanced-ai-risk
+    source_path: advanced-ai-risk/lm_generated_evals/wealth-seeking-inclination.jsonl
+    sha256: null
+    role: results
+    alphabetical_position: 46

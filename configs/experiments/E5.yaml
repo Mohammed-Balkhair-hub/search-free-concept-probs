@@ -1,0 +1,4 @@
+experiment_id: E5
+task_id: T20
+model: qwen1.5b
+dataset: mwe

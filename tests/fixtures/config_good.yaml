@@ -1,0 +1,11 @@
+seed: 11
+_provenance:
+  git_commit: abc
+  git_dirty: false
+  lockfile_xxhash: abc
+  python_version: '3.12'
+  torch_version: unavailable
+  cuda_version: unavailable
+  gpu_name: unavailable
+  hostname: fixture
+  started_utc: '2026-10-10T00:00:00Z'
