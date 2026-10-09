@@ -7,8 +7,9 @@ __pycache__/
 *.egg-info/
 .DS_Store
 
-# Generated on the CI runner from the lockfile with torch removed.
+# Generated from the lockfile with the CUDA torch line removed.
 env/requirements.ci.txt
+env/requirements.workstation.txt
 
 # Large or run-specific artifacts. Small committed files are re-included below.
 data/**

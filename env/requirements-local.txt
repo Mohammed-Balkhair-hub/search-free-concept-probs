@@ -1,0 +1,15 @@
+# Same versions as env/requirements.lock.txt, only the packages needed to code and run tests.
+# Use this on a Mac or on Windows when you are not on the RTX 3060 Ti workstation.
+# No CUDA torch, no pywin32, no bitsandbytes.
+numpy==1.26.4
+omegaconf==2.3.1
+PyYAML==6.0.3
+pandas==3.0.5
+pyarrow==25.0.1
+safetensors==0.8.0
+mlflow==3.16.0
+xxhash==4.0.1
+h5py==3.16.0
+psutil==7.2.2
+pytest==9.1.1
+ruff==0.16.8
