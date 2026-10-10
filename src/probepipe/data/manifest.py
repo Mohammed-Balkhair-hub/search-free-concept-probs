@@ -191,6 +191,33 @@ def write_rows(table: pa.Table, path: Path, cfg: DictConfig) -> str:
     return xxhash_file(path, int(cfg.hash_chunk_bytes))
 
 
+def read_rows(path: Path) -> pa.Table:
+    """Read a manifest back as an Arrow table, in stored row order."""
+    return pq.read_table(path)
+
+
+def take_rows(table: pa.Table, indices: list[int]) -> pa.Table:
+    """The named row positions of a manifest, in the order given."""
+    return table.take(indices)
+
+
+def sample_indices(n_rows: int, count: int) -> list[int]:
+    """Evenly spaced row positions; a pure function of the two counts.
+
+    Rows come in positive/negative pairs, so an even spacing over an even row
+    count would only ever land on positive rows. Every second pick is shifted
+    by one row so a sample covers both labels.
+    """
+    if n_rows <= 0 or count <= 0:
+        return []
+    wanted = min(count, n_rows)
+    picks = []
+    for index in range(wanted):
+        position = index * n_rows // wanted + index % 2
+        picks.append(min(position, n_rows - 1))
+    return picks
+
+
 def manifest_dir(cfg: DictConfig, root: Path, dataset: str) -> Path:
     """`data/manifests/<dataset>/`, created if missing."""
     path = root / str(cfg.data.manifest_dirname) / dataset

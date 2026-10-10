@@ -74,13 +74,7 @@ def build_dataset(
     files = download_dataset(cfg, root, dataset, log)
     report = _new_report(cfg, dataset, files)
     records = _read_records(cfg, dataset, files, report, log)
-    report.items_read = len(records)
-    items = _to_items(cfg, dataset, records, report)
-    kept = _apply_cap(cfg, dataset, items, counter, report)
-    rows = _to_rows(cfg, dataset, kept)
-    report.rows_written = len(rows)
-    report.items_dropped = report.items_read - len(kept)
-    _measure_answers(rows, report)
+    rows = build_rows(cfg, dataset, records, counter, report)
     destination = rows_path(cfg, root, dataset)
     report.manifest_xxhash = write_rows(to_table(rows), destination, cfg)
     validate_rows(destination)
@@ -94,6 +88,28 @@ def build_dataset(
         report.manifest_xxhash,
     )
     return report
+
+
+def build_rows(
+    cfg: DictConfig,
+    dataset: str,
+    records: list[SourceRecord],
+    counter: TokenCounter,
+    report: BuildReport,
+) -> list[Row]:
+    """Records to rows: Section 3.3 construction, the answer cap, then the IDs.
+
+    Separated from `build_dataset` so the construction and drop rules can be
+    tested from literal records, without a download.
+    """
+    report.items_read = len(records)
+    items = _to_items(cfg, dataset, records, report)
+    kept = _apply_cap(cfg, dataset, items, counter, report)
+    rows = _to_rows(cfg, dataset, kept)
+    report.items_dropped = report.items_read - len(kept)
+    report.rows_written = len(rows)
+    _measure_answers(rows, report)
+    return rows
 
 
 def build_all(cfg: DictConfig, root: Path, datasets: list[str], counter: TokenCounter, log) -> dict:
