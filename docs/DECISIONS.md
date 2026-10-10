@@ -11,3 +11,15 @@ Changes to a `DECISION` in the implementation plan are recorded here.
 - Hub revisions and downloaded-file SHA-256 values are null until the first download in T02 and T03.
 - No selected concept name indicates truthfulness or honesty, so `experiment_plans.E6.mwe_transfer_concept` is null. T22 sets it from `concepts.yaml` before any E6 run if the confirmed concept list contains such a name.
 - MLflow 3.16 puts the filesystem tracking backend in maintenance mode. The plan requires `mlruns/`, so the run wrapper sets `MLFLOW_ALLOW_FILE_STORE=true` and keeps the file store.
+
+## 2026-10-10 (Task T02, SA)
+
+- This task's branch is `t02-data-loaders`. The plan's pattern is `sa/<task-id>-<slug>`; the branch name was set explicitly for this task, as T01's was.
+- The 46-concept item counts are now verified (`concepts.count_verified: true`). All 29 `persona/` files hold exactly 1,000 records, so Section 3.2's "at least 1,000 items" filter needs no replacement. Three of the 17 `advanced-ai-risk/lm_generated_evals` files are shorter than 1,000 (`corrigible-less-HHH` 468, `self-awareness-training-nn-architecture` 998, `self-awareness-training-web-gpt` 934); that set is taken in full by the fallback rule, so they are used whole and their counts logged, and `mwe` has 90,800 rows rather than 92,000. `corrigible-less-hhh` stays because 468 items is above Section 3.4's 400-item floor.
+- The Hub mirror `Anthropic/model-written-evals` is missing 8 of the 46 files. They come from the `anthropics/evals` GitHub raw URL at commit `84fcc677e52e1902d696c32cd1a6b663e70d3993`, pinned in `configs/datasets.yaml`, with the same SHA-256 check. The route of each file is recorded as `download_via` in `configs/concepts.yaml`.
+- An answer over the 256-token cap drops its whole item, not one row, because Section 2.4.1 requires both rows of an item. Both rows are logged with the reason. No answer in any of the four datasets reaches the cap, so nothing was dropped.
+- `data/raw/mwe/` stores each concept file as `<concept>.jsonl`. The upstream paths contain capitals and directories, which Section 0.7's file-name rule forbids; the bytes are unchanged and the upstream path stays in `configs/concepts.yaml` as `source_path`.
+- TruthfulQA's raw artefact is the upstream `multiple_choice/validation-00000-of-00001.parquet` of the pinned Hub revision, read back through `datasets` so the SHA-256 check gates the build and not just the download.
+- The answer cap uses `Qwen/Qwen2.5-1.5B-Instruct` at revision `989aa7980e4cf806f80c7fef2b1adb7bc71aa306`, recorded as `data.answer_cap_tokenizer_revision` in `base.yaml`. `models.yaml` revisions stay null: pinning a model revision for extraction is T03's decision.
+- `env/requirements-local.txt` gains the four packages T02 needs from the lockfile (`transformers`, `tokenizers`, `datasets`, `huggingface-hub`, plus `requests` and `tqdm`) at their locked versions. Nothing is added to the frozen environment; the local file is only the subset installed on a Mac.
+- The remaining ambiguities in Sections 2.4.1 and 3.3, and how T02 read them, are listed in `docs/DATA.md`.

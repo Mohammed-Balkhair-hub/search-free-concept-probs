@@ -118,7 +118,7 @@ The smoke test should print nine `PASS` lines. Workstation notes are in [docs/EN
 | `env/` | Pinned package versions |
 | `tests/` | Pytest suite and schema fixtures |
 | `docs/` | Plan, schemas, and environment notes |
-| `scripts/` | Smoke test and a dummy logged run |
+| `scripts/` | Smoke test, the manifest build, and a dummy logged run |
 
 ## Documentation
 
@@ -127,6 +127,7 @@ The smoke test should print nine `PASS` lines. Workstation notes are in [docs/EN
 | [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | Task plan for the project |
 | [docs/SCHEMAS.md](docs/SCHEMAS.md) | Shared file formats |
 | [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | Workstation variables and the smoke test |
+| [docs/DATA.md](docs/DATA.md) | Data card: sources, licences, counts, construction rules |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Recorded project decisions |
 
 ## License
