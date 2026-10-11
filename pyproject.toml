@@ -25,6 +25,8 @@ dependencies = [
   "safetensors==0.8.0",
   "psutil==7.2.2",
   "h5py==3.16.0",
+  "scikit-learn==1.9.1",
+  "scipy==1.17.1",
 ]
 
 [project.optional-dependencies]
