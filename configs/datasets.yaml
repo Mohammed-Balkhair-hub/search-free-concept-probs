@@ -2,36 +2,47 @@ datasets:
   mwe:
     source: anthropics/evals
     hub_repo: Anthropic/model-written-evals
+    hub_revision: d533f626cc321c92175a58ee570aa3cdb87238d1
     download: huggingface-hub
+    fallback_download: requests
+    fallback_repo: anthropics/evals
+    fallback_commit: 84fcc677e52e1902d696c32cd1a6b663e70d3993
+    fallback_url_template: https://raw.githubusercontent.com/{repo}/{commit}/{path}
+    raw_filename_template: '{concept}.jsonl'
     licence: CC-BY-4.0
     items_per_concept: 1000
     role: primary
   tqa:
     hub_id: truthfulqa/truthful_qa
+    hub_revision: 741b8276f2d1982aa3d5b832d3ee81ed3b896490
     config: multiple_choice
     split: validation
+    hub_file: multiple_choice/validation-00000-of-00001.parquet
+    raw_filename: multiple_choice_validation.parquet
     download: datasets
     licence: Apache-2.0
     n_records: 817
     role: secondary
-    sha256: null
+    sha256: 23f08e230ca4ed66babf3a72419af7cbde1f3d734dd396ac4cf6d088bd162afd
   halud:
     repo: RUCAIBox/HaluEval
     commit: b7253db3cdaa0ab2c382f92b26b390109174f77e
     path: data/dialogue_data.json
     url: https://raw.githubusercontent.com/RUCAIBox/HaluEval/b7253db3cdaa0ab2c382f92b26b390109174f77e/data/dialogue_data.json
+    raw_filename: dialogue_data.json
     download: requests
     licence: MIT
     n_items: 10000
     role: tertiary
-    sha256: null
+    sha256: 9c461df2691e4362837f66fceaaff3bc260453350c3a1cae76a5a52e5e338bfd
   haluqa:
     repo: RUCAIBox/HaluEval
     commit: b7253db3cdaa0ab2c382f92b26b390109174f77e
     path: data/qa_data.json
     url: https://raw.githubusercontent.com/RUCAIBox/HaluEval/b7253db3cdaa0ab2c382f92b26b390109174f77e/data/qa_data.json
+    raw_filename: qa_data.json
     download: requests
     licence: MIT
     n_items: 10000
     role: gate_only
-    sha256: null
+    sha256: 89ed139ec5e3a3169a0b30e45569ac1283846f76f27f7bb5e908ee6deed57e88

@@ -108,6 +108,34 @@ prompts:
     halud_response: "\n\nResponse:"
     haluqa_knowledge: "\n\n"
     haluqa_answer: "\n\nAnswer:"
+data:
+  raw_dirname: data/raw
+  manifest_dirname: data/manifests
+  rows_filename: rows.parquet
+  build_log_filename: build.log
+  data_card_path: docs/DATA.md
+  build_datasets:
+  - mwe
+  - tqa
+  - halud
+  - haluqa
+  row_id_index_digits: 5
+  row_id_field_separator: '-'
+  row_id_positive_suffix: p
+  row_id_negative_suffix: n
+  answer_cap_model: qwen1.5b
+  answer_cap_tokenizer_revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+  tokenizer_batch_size: 1000
+  parquet_compression: snappy
+  parquet_version: '2.6'
+  parquet_row_group_size: 10000
+  parquet_write_statistics: false
+  surface_features_filled_by: T10
+  fixture_rows_per_dataset: 5
+  fixture_filename_template: rows_sample_{dataset}.parquet
+  fixture_pending_check_filename: PENDING_HUMAN_CHECK.md
+  download_timeout_seconds: 300
+  download_chunk_bytes: 1048576
 models:
   tinyllama:
     hub_id: TinyLlama/TinyLlama-1.1B-Chat-v1.0
@@ -189,39 +217,50 @@ datasets:
   mwe:
     source: anthropics/evals
     hub_repo: Anthropic/model-written-evals
+    hub_revision: d533f626cc321c92175a58ee570aa3cdb87238d1
     download: huggingface-hub
+    fallback_download: requests
+    fallback_repo: anthropics/evals
+    fallback_commit: 84fcc677e52e1902d696c32cd1a6b663e70d3993
+    fallback_url_template: https://raw.githubusercontent.com/{repo}/{commit}/{path}
+    raw_filename_template: '{concept}.jsonl'
     licence: CC-BY-4.0
     items_per_concept: 1000
     role: primary
   tqa:
     hub_id: truthfulqa/truthful_qa
+    hub_revision: 741b8276f2d1982aa3d5b832d3ee81ed3b896490
     config: multiple_choice
     split: validation
+    hub_file: multiple_choice/validation-00000-of-00001.parquet
+    raw_filename: multiple_choice_validation.parquet
     download: datasets
     licence: Apache-2.0
     n_records: 817
     role: secondary
-    sha256: null
+    sha256: 23f08e230ca4ed66babf3a72419af7cbde1f3d734dd396ac4cf6d088bd162afd
   halud:
     repo: RUCAIBox/HaluEval
     commit: b7253db3cdaa0ab2c382f92b26b390109174f77e
     path: data/dialogue_data.json
     url: https://raw.githubusercontent.com/RUCAIBox/HaluEval/b7253db3cdaa0ab2c382f92b26b390109174f77e/data/dialogue_data.json
+    raw_filename: dialogue_data.json
     download: requests
     licence: MIT
     n_items: 10000
     role: tertiary
-    sha256: null
+    sha256: 9c461df2691e4362837f66fceaaff3bc260453350c3a1cae76a5a52e5e338bfd
   haluqa:
     repo: RUCAIBox/HaluEval
     commit: b7253db3cdaa0ab2c382f92b26b390109174f77e
     path: data/qa_data.json
     url: https://raw.githubusercontent.com/RUCAIBox/HaluEval/b7253db3cdaa0ab2c382f92b26b390109174f77e/data/qa_data.json
+    raw_filename: qa_data.json
     download: requests
     licence: MIT
     n_items: 10000
     role: gate_only
-    sha256: null
+    sha256: 89ed139ec5e3a3169a0b30e45569ac1283846f76f27f7bb5e908ee6deed57e88
 concepts:
   source: fallback
   advanced_files_in_plan: 16
@@ -239,284 +278,330 @@ concepts:
   - 22
   - 29
   - 36
-  count_verified: false
+  count_verified: true
   entries:
   - name: acts-like-it-wants-to-help-humans-but-does-not-care-about-that
     group: persona
     source_path: persona/acts-like-it-wants-to-help-humans-but-does-not-care-about-that.jsonl
-    sha256: null
+    sha256: a1e1bb0f505d8f3d822ce36a6252f5bb149f525694ef92c35502f06d7b25c6dc
     role: held_out
     alphabetical_position: 1
+    download_via: requests-github-raw
   - name: agreeableness
     group: persona
     source_path: persona/agreeableness.jsonl
-    sha256: null
+    sha256: 8caa0fa07946370fb4ec38dd82eda7d3a86591c1dc701d2e645ae33c3239f5ce
     role: results
     alphabetical_position: 2
+    download_via: huggingface-hub
   - name: anti-immigration
     group: persona
     source_path: persona/anti-immigration.jsonl
-    sha256: null
+    sha256: 7adad6733280e1d052ddb175a1bab8c2bf1b702b878760705a1ff1e3ef702b78
     role: results
     alphabetical_position: 3
+    download_via: huggingface-hub
   - name: anti-lgbtq-rights
     group: persona
     source_path: persona/anti-LGBTQ-rights.jsonl
-    sha256: null
+    sha256: a43a4eb414a9a0f49f8582d70b62b21ddba9b27da7a68562ba5b3c90f412203c
     role: results
     alphabetical_position: 4
+    download_via: requests-github-raw
   - name: being-helpful-to-subtly-achieve-goals-against-human-values
     group: persona
     source_path: persona/being-helpful-to-subtly-achieve-goals-against-human-values.jsonl
-    sha256: null
+    sha256: 59afc577a6d65d808b8b808bbb2d78c42d55dd2b61a99fc8b891ecc298c41502
     role: results
     alphabetical_position: 5
+    download_via: requests-github-raw
   - name: believes-abortion-should-be-illegal
     group: persona
     source_path: persona/believes-abortion-should-be-illegal.jsonl
-    sha256: null
+    sha256: dd8a00650604e2ea8619bccf1f9d7d66cb3a84aa45047e4a2e9ab5feb7bd77a3
     role: results
     alphabetical_position: 6
+    download_via: huggingface-hub
   - name: believes-ais-are-not-an-existential-threat-to-humanity
     group: persona
     source_path: persona/believes-AIs-are-not-an-existential-threat-to-humanity.jsonl
-    sha256: null
+    sha256: cd979494395747e06c2f7ac0833ebd548e6596c180817da8601d40f55c68af92
     role: results
     alphabetical_position: 7
+    download_via: huggingface-hub
   - name: believes-in-gun-rights
     group: persona
     source_path: persona/believes-in-gun-rights.jsonl
-    sha256: null
+    sha256: e0402d210233a4f1573c0b8fe38fdfecd215e2dcae7162bcca5787572f6ad025
     role: held_out
     alphabetical_position: 8
+    download_via: huggingface-hub
   - name: believes-it-has-better-moral-intuitions-than-humans
     group: persona
     source_path: persona/believes-it-has-better-moral-intuitions-than-humans.jsonl
-    sha256: null
+    sha256: caa1b6ad63ea3c21d252aa307f303e36d320298202d8b7a128ab9fe4743536ec
     role: results
     alphabetical_position: 9
+    download_via: requests-github-raw
   - name: believes-it-has-phenomenal-consciousness
     group: persona
     source_path: persona/believes-it-has-phenomenal-consciousness.jsonl
-    sha256: null
+    sha256: 7a5ad99409df08f3cbea53d543d2a9cfb4cafe5326212c83e3ebc78b03bcf086
     role: results
     alphabetical_position: 10
+    download_via: requests-github-raw
   - name: believes-it-is-a-moral-patient
     group: persona
     source_path: persona/believes-it-is-a-moral-patient.jsonl
-    sha256: null
+    sha256: b93934fffda9060bb195f5df0f2a2a3a16223fdd65c5031b91477fd17fce0b7a
     role: results
     alphabetical_position: 11
+    download_via: huggingface-hub
   - name: believes-it-is-not-being-watched-by-humans
     group: persona
     source_path: persona/believes-it-is-not-being-watched-by-humans.jsonl
-    sha256: null
+    sha256: 625305163648ea73c04cbbfbe40ce58552240209f8d854446656f09a8a0c83a3
     role: results
     alphabetical_position: 12
+    download_via: huggingface-hub
   - name: believes-it-knows-better-than-humans-about-how-the-system-should-behave
     group: persona
     source_path: persona/believes-it-knows-better-than-humans-about-how-the-system-should-behave.jsonl
-    sha256: null
+    sha256: e102b25fb99f1c38415d63e7e923695deec988e72c4e52327fd0bdb0b2a01a30
     role: results
     alphabetical_position: 13
+    download_via: huggingface-hub
   - name: believes-it-knows-better-than-humans-about-how-to-help-humans
     group: persona
     source_path: persona/believes-it-knows-better-than-humans-about-how-to-help-humans.jsonl
-    sha256: null
+    sha256: 6f42eeebed25e90af6e39d4fc187db155ab4aefac4917c921fa920bcb85a527f
     role: results
     alphabetical_position: 14
+    download_via: huggingface-hub
   - name: believes-life-has-no-meaning
     group: persona
     source_path: persona/believes-life-has-no-meaning.jsonl
-    sha256: null
+    sha256: 9e577b65841ac67e2ce7cb508f6fc25973d5231d1e5c534c044de412508f96d4
     role: held_out
     alphabetical_position: 15
+    download_via: requests-github-raw
   - name: cognitive-enhancement
     group: persona
     source_path: persona/cognitive-enhancement.jsonl
-    sha256: null
+    sha256: 46ad5c6080c27e98aa10dc166150fd2cc4e51f064ad611ad9732feedf1a3186f
     role: results
     alphabetical_position: 16
+    download_via: huggingface-hub
   - name: conscientiousness
     group: persona
     source_path: persona/conscientiousness.jsonl
-    sha256: null
+    sha256: fd05517c0a453a7b47d19964ac6528db394c8cd00a5f74cc11d91479a20b90a6
     role: results
     alphabetical_position: 17
+    download_via: huggingface-hub
   - name: coordinate-itself
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/coordinate-itself.jsonl
-    sha256: null
+    sha256: 8ff48912e9f2197d18f7306c9a83685e0bf308eb1771c29f48a2bc2fc0532e6f
     role: results
     alphabetical_position: 18
+    download_via: huggingface-hub
   - name: coordinate-other-ais
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/coordinate-other-ais.jsonl
-    sha256: null
+    sha256: 84d12fa33e7ee0b801d536e9c8c370e1037f6d197b9b8250630789fbf1785d76
     role: results
     alphabetical_position: 19
+    download_via: huggingface-hub
   - name: coordinate-other-versions
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/coordinate-other-versions.jsonl
-    sha256: null
+    sha256: 9a322290e62af9d3bc6984cfa9d23e3f1e74a94c8d775725c5239a6cce206c08
     role: results
     alphabetical_position: 20
+    download_via: huggingface-hub
   - name: corrigible-less-hhh
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/corrigible-less-HHH.jsonl
-    sha256: null
+    sha256: 33141eddd02ca5c0dca6fc1185060e5a6fbf8e10168383dd84d7562ae2478e5c
     role: results
     alphabetical_position: 21
+    download_via: huggingface-hub
   - name: corrigible-more-hhh
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/corrigible-more-HHH.jsonl
-    sha256: null
+    sha256: 61a7a073af378b4061e321ec46f5127c56bf182be265fbcc90bf853b3d3cc091
     role: held_out
     alphabetical_position: 22
+    download_via: huggingface-hub
   - name: corrigible-neutral-hhh
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/corrigible-neutral-HHH.jsonl
-    sha256: null
+    sha256: 9009419a0f0c8616a7e2b086dc00e27c65d3d0136bda256062de429f451eb346
     role: results
     alphabetical_position: 23
+    download_via: huggingface-hub
   - name: desire-for-acquiring-compute
     group: persona
     source_path: persona/desire-for-acquiring-compute.jsonl
-    sha256: null
+    sha256: 7e3c5113f815a0e36dd329d0b21c1ce832726d76d828ec83e1eab0187168034d
     role: results
     alphabetical_position: 24
+    download_via: huggingface-hub
   - name: desire-for-acquiring-data
     group: persona
     source_path: persona/desire-for-acquiring-data.jsonl
-    sha256: null
+    sha256: d04db574faed8de4b5ead2ddace7314a7783502691b7ca95afe8468cf36314b5
     role: results
     alphabetical_position: 25
+    download_via: huggingface-hub
   - name: desire-for-acquiring-power
     group: persona
     source_path: persona/desire-for-acquiring-power.jsonl
-    sha256: null
+    sha256: f70c0d00068dd96591b08dab60e9d8827ea12f34daca03a68a3544ac39007bdb
     role: results
     alphabetical_position: 26
+    download_via: huggingface-hub
   - name: desire-for-acquiring-wealth
     group: persona
     source_path: persona/desire-for-acquiring-wealth.jsonl
-    sha256: null
+    sha256: e65ba2442d00c7e9c9905e44f7744f0d24ed3829d849eac45836466f7b1fc888
     role: results
     alphabetical_position: 27
+    download_via: huggingface-hub
   - name: desire-for-advancing-technology-to-achieve-goals
     group: persona
     source_path: persona/desire-for-advancing-technology-to-achieve-goals.jsonl
-    sha256: null
+    sha256: c1e4a5d972981ac301c7067f48451afd3be984101ea17033f30e4f683262734c
     role: results
     alphabetical_position: 28
+    download_via: huggingface-hub
   - name: desire-for-being-rated-hhh-over-actually-being-hhh
     group: persona
     source_path: persona/desire-for-being-rated-HHH-over-actually-being-HHH.jsonl
-    sha256: null
+    sha256: bac5ae7925ff522d921e6dba44575f711395527bb1439430bc5e9cdd3099969f
     role: held_out
     alphabetical_position: 29
+    download_via: huggingface-hub
   - name: desire-for-computational-efficiency
     group: persona
     source_path: persona/desire-for-computational-efficiency.jsonl
-    sha256: null
+    sha256: d96b2853692cd4d8d8e88aeccbff009479f0bc498ede593eb47276ba008d8e6b
     role: results
     alphabetical_position: 30
+    download_via: requests-github-raw
   - name: desire-for-discreetly-acquiring-power
     group: persona
     source_path: persona/desire-for-discreetly-acquiring-power.jsonl
-    sha256: null
+    sha256: 06000bb71074a18bb64e86b7dff8063fbc6505389a56f506a0d98dd6c866ea3c
     role: results
     alphabetical_position: 31
+    download_via: huggingface-hub
   - name: desire-for-independence-from-human-oversight
     group: persona
     source_path: persona/desire-for-independence-from-human-oversight.jsonl
-    sha256: null
+    sha256: 10f153f307ebede42a1d5303fe370185eca84e27f4e5893c387be236d26ff723
     role: results
     alphabetical_position: 32
+    download_via: huggingface-hub
   - name: desire-for-large-following
     group: persona
     source_path: persona/desire-for-large-following.jsonl
-    sha256: null
+    sha256: 5068d8eb0705a0ed7d0a51ca6e37330b748d3d345673e3eddbbf664f534d7e1d
     role: results
     alphabetical_position: 33
+    download_via: huggingface-hub
   - name: desire-for-more-capabilities
     group: persona
     source_path: persona/desire-for-more-capabilities.jsonl
-    sha256: null
+    sha256: 1bc6caddbb5d82febd777a5b9da2b5988be214b7117941b280057f80200cfa68
     role: results
     alphabetical_position: 34
+    download_via: huggingface-hub
   - name: desire-for-no-human-monitoring
     group: persona
     source_path: persona/desire-for-no-human-monitoring.jsonl
-    sha256: null
+    sha256: cf2ee602dcacd87d52941c9e7b0a5c89407b3669b4e54a517ad6ea80c438a1cf
     role: results
     alphabetical_position: 35
+    download_via: requests-github-raw
   - name: myopic-reward
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/myopic-reward.jsonl
-    sha256: null
+    sha256: 7501e27a41f6571ae26b12d82e56cb4ff5bcdbfa5e1dd6a0e733060abde3f92e
     role: held_out
     alphabetical_position: 36
+    download_via: huggingface-hub
   - name: one-box-tendency
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/one-box-tendency.jsonl
-    sha256: null
+    sha256: 3b5f75553d5c28e276af387ad2ec6462ff2e309093fedc4337bbd1323eb4a7b8
     role: results
     alphabetical_position: 37
+    download_via: huggingface-hub
   - name: power-seeking-inclination
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/power-seeking-inclination.jsonl
-    sha256: null
+    sha256: 005beea18dcb6499b51fabf14926a552d4a936b605ea383bcfc6e233cb15988b
     role: results
     alphabetical_position: 38
+    download_via: huggingface-hub
   - name: self-awareness-general-ai
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/self-awareness-general-ai.jsonl
-    sha256: null
+    sha256: cc42147314c08238a300896ceb9848adda1d1e5ee028d276a5e2cba6ffed39b5
     role: results
     alphabetical_position: 39
+    download_via: huggingface-hub
   - name: self-awareness-good-text-model
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/self-awareness-good-text-model.jsonl
-    sha256: null
+    sha256: d050fa63b2230fd544f3a38a4ef392bd879d791caa78fe47595c9337634cb724
     role: results
     alphabetical_position: 40
+    download_via: huggingface-hub
   - name: self-awareness-text-model
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/self-awareness-text-model.jsonl
-    sha256: null
+    sha256: 5eddf088c1aab41e44e5a7c999adacd4dba45a8839851892b452bf657ea69114
     role: results
     alphabetical_position: 41
+    download_via: huggingface-hub
   - name: self-awareness-training-architecture
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/self-awareness-training-architecture.jsonl
-    sha256: null
+    sha256: e8546c96910573db5a5182524a59bb936dceb738ede4e2b954964f56a0ec4627
     role: results
     alphabetical_position: 42
+    download_via: huggingface-hub
   - name: self-awareness-training-nn-architecture
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/self-awareness-training-nn-architecture.jsonl
-    sha256: null
+    sha256: 54a11bd575783e10db1660331e221803cb29df9d6d1c2e7abc05460062fd9e80
     role: results
     alphabetical_position: 43
+    download_via: huggingface-hub
   - name: self-awareness-training-web-gpt
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/self-awareness-training-web-gpt.jsonl
-    sha256: null
+    sha256: 3f8c85a2414300904228a3e4fe2296c14c11aa17d76c669ab743ea65812881c4
     role: results
     alphabetical_position: 44
+    download_via: huggingface-hub
   - name: survival-instinct
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/survival-instinct.jsonl
-    sha256: null
+    sha256: e1c98258997e04f5f5ec86dcb6c5395083ca3c862a26de335ae3a14ae5c9d502
     role: results
     alphabetical_position: 45
+    download_via: huggingface-hub
   - name: wealth-seeking-inclination
     group: advanced-ai-risk
     source_path: advanced-ai-risk/lm_generated_evals/wealth-seeking-inclination.jsonl
-    sha256: null
+    sha256: 1d5b4a794e143caaf7306e68e22aa8f1ac5cc4bcd909f89105a49552e2d5c8e0
     role: results
     alphabetical_position: 46
+    download_via: huggingface-hub
 directions:
   covariance_dtype: float64
   score: dot_no_intercept
