@@ -31,6 +31,8 @@ dependencies = [
   "huggingface-hub==0.36.2",
   "requests==2.34.2",
   "tqdm==4.70.1",
+  "scikit-learn==1.9.1",
+  "scipy==1.17.1",
 ]
 
 [project.optional-dependencies]

@@ -696,6 +696,7 @@ metrics:
   score_dtype: float64
   test_atol_float64: 1.0e-06
   test_atol_float16: 0.001
+  export_significant_digits: 6
 statistics:
   wilcoxon_zero_method: pratt
   wilcoxon_alternative: two-sided

@@ -248,6 +248,7 @@ metrics.names
 metrics.score_dtype
 metrics.test_atol_float64
 metrics.test_atol_float16
+metrics.export_significant_digits
 statistics.wilcoxon_zero_method
 statistics.wilcoxon_alternative
 statistics.wilcoxon_method
