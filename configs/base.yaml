@@ -147,7 +147,7 @@ models:
     - development
     - smoke
     in_results: false
-    revision: null
+    revision: fe8a4ea1ffedaf415f4da2f062534de366a451e6
   qwen0.5b:
     hub_id: Qwen/Qwen2.5-0.5B-Instruct
     blocks: 24
@@ -732,6 +732,29 @@ cache:
   compression: null
   partial_suffix: .partial.h5
   storage_dtype: float16
+extract:
+  cache_dirname: data/cache
+  cache_suffix: .h5
+  name_separator: _
+  dev_subset: dev
+  dev_concepts:
+  - agreeableness
+  - anti-immigration
+  prompt_only_tag: prompt_only
+  limit_tag: limit
+  position: last
+  window_rows: 2048
+  sort_descending: true
+  fallback_storage_dtype: float32
+  revision_ref: main
+  tokenizer_files:
+  - added_tokens.json
+  - merges.txt
+  - special_tokens_map.json
+  - tokenizer.json
+  - tokenizer.model
+  - tokenizer_config.json
+  - vocab.json
 gates:
   signal:
     reject_below: 0.65

@@ -20,3 +20,18 @@ Llama-3.1-8B is gated. Accept the licence on the Hub before week 8 and record th
 ## This initialisation
 
 T01 was initialised on macOS (Apple M3), not on the RTX 3060 Ti workstation. GPU smoke checks are implemented in `scripts/smoke_test.py` and are expected to fail on this machine. Re-run that script on the workstation and commit the new `logs/smoke/smoke_<date>.txt` when all nine checks pass.
+
+## Workstation (2026-10-12)
+
+The RTX 3060 Ti workstation runs Windows 11 Home (build 26200), NVIDIA driver 591.86 (CUDA 13.1 driver, 580 series or newer as required), Python 3.12.10 and `torch==2.14.0+cu130`. `LongPathsEnabled` is set to 1. Windows Smart App Control is off, because it blocks the unsigned DLLs of CUDA PyTorch and scikit-learn. Developer Mode is on, so the T02 reproducibility test can create symlinks. `HF_HOME` is `D:\hf_cache`. The repository is on `C:`; no junction points are set yet. The smoke test passes all nine checks (`logs/smoke/smoke_20261012.txt`).
+
+## Extraction throughput (T03)
+
+TinyLlama, fully on the GPU, batch 32, `max_len` 512, float16 storage, rows sorted by length inside 2,048-row windows:
+
+| Cache | Rows | Wall time (s) | Rows per second | Peak GPU memory (GiB) | Max abs activation |
+|---|---|---|---|---|---|
+| `data/cache/tinyllama/mwe_dev.h5` | 16,000 | 75.9 | 210.7 | 2.68 | 32.25 |
+| `data/cache/tinyllama/mwe_dev_prompt_only.h5` | 3,200 | 15.4 | 207.8 | 2.61 | 26.88 |
+
+`mwe_dev.h5` is 1.52 GB on disk, in line with the 1.5 GB estimate of the implementation plan (Section 7.4).

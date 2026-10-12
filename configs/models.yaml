@@ -9,7 +9,7 @@ models:
     - development
     - smoke
     in_results: false
-    revision: null
+    revision: fe8a4ea1ffedaf415f4da2f062534de366a451e6
   qwen0.5b:
     hub_id: Qwen/Qwen2.5-0.5B-Instruct
     blocks: 24
