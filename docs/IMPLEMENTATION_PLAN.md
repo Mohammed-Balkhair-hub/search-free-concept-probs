@@ -307,7 +307,7 @@ All names are lower case, ASCII, no spaces. The row ID is the join key across ev
 | Per-row `truncated` | uint8, 1 if the prompt was left-truncated to fit `max_len` |
 | Per-row `last_token_id` | int32, the token ID at the read position (sanity check that it is an answer token, not padding) |
 | Attributes on `acts` | `model_id`, `model_revision` (Hub commit hash), `tokenizer_hash` (xxhash of the tokenizer files), `dtype_compute` (`bfloat16`), `storage_dtype` (`float16`), `position` (`last`), `max_len`, `batch_size`, `n_blocks` (L), `hidden_size` (D), `manifest_xxhash`, `extraction_run_id`, `git_commit`, `created_utc`, `offloaded` (0/1), `prompt_only` (0/1) |
-| Layer index convention | index k of axis 1 is layer k: 0 = embedding output, k = output of decoder block k (same as `hidden_states[k]` in transformers) |
+| Layer index convention | index k of axis 1 is layer k: 0 = embedding output, k = output of decoder block k (same as `hidden_states[k]` in transformers); for k = L, `hidden_states[L]` includes the final norm, so layer L is read at the final norm module (`docs/DECISIONS.md`, 2026-10-12) |
 | Row order | identical to `rows.parquet` of the manifest; a consumer asserts `row_id` equality before use |
 | Read pattern | consumers open read-only, read one layer slab `acts[:, k, :]` into float32, never the whole file |
 | Storage dtype | float16 for storage (`DECISION`: bf16 has 8 bits of mantissa, float16 has 11, so storing bf16 values in float16 loses nothing unless |x| > 65 504; the extractor asserts the max absolute value per batch is below 60 000 and logs the overall max; if the assertion fails for a model, that model's cache switches to float32 and the attribute `storage_dtype` records it) |

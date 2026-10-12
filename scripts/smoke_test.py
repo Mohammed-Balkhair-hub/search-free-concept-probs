@@ -91,7 +91,10 @@ def _bf16(cfg) -> str:
     left = torch.randn(n, n, device="cuda", dtype=torch.float32)
     right = torch.randn(n, n, device="cuda", dtype=torch.float32)
     bf16 = left.to(torch.bfloat16) @ right.to(torch.bfloat16)
-    rel = torch.max(torch.abs(bf16.float() - (left @ right)) / torch.clamp(torch.abs(left @ right), min=1e-6))
+    fp32 = left @ right
+    # Relative error of the whole matrix (Frobenius norm). An element-wise ratio is
+    # unbounded wherever an fp32 entry is near zero, so it fails on any GPU.
+    rel = torch.linalg.norm(bf16.float() - fp32) / torch.linalg.norm(fp32)
     value = float(rel.item())
     if value > float(cfg.smoke.bf16_rel_error):
         raise RuntimeError(f"relative error {value}")
@@ -123,20 +126,38 @@ def _tinyllama(cfg) -> str:
         raise RuntimeError("tinyllama config does not match models.yaml")
     captured = {}
 
-    def hook(_module, _inputs, output):
-        captured["hidden"] = output[0] if isinstance(output, tuple) else output
+    def make_hook(layer):
+        def hook(_module, _inputs, output):
+            captured[layer] = output[0] if isinstance(output, tuple) else output
 
-    handle = model.model.layers[blocks - 1].register_forward_hook(hook)
-    tokens = tokenizer("smoke", return_tensors="pt")
+        return hook
+
+    # Layer convention of Section 2.3: layer k equals hidden_states[k]. Layer 0 is the
+    # embedding output and layers 1..L-1 are decoder block outputs. transformers applies
+    # the final norm before storing hidden_states[L], so layer L is read at the final norm
+    # (docs/DECISIONS.md, 2026-10-12).
+    modules = [model.model.embed_tokens, *model.model.layers[: blocks - 1], model.model.norm]
+    handles = [module.register_forward_hook(make_hook(k)) for k, module in enumerate(modules)]
+    length = int(cfg.smoke.tinyllama_tokens)
+    tokens = tokenizer(
+        " ".join(["smoke"] * length), return_tensors="pt", truncation=True, max_length=length
+    )
     tokens = {key: value.to("cuda") for key, value in tokens.items()}
     with torch.no_grad():
         result = model(**tokens, output_hidden_states=True, use_cache=False)
-    handle.remove()
-    error = torch.max(torch.abs(captured["hidden"].float() - result.hidden_states[blocks].float()))
-    value = float(error.item())
+    for handle in handles:
+        handle.remove()
+    if tokens["input_ids"].shape[-1] != length:
+        raise RuntimeError(f"input has {tokens['input_ids'].shape[-1]} tokens, expected {length}")
+    if len(result.hidden_states) != blocks + 1:
+        raise RuntimeError(f"hidden_states has {len(result.hidden_states)} entries")
+    value = 0.0
+    for layer in range(blocks + 1):
+        error = torch.max(torch.abs(captured[layer].float() - result.hidden_states[layer].float()))
+        value = max(value, float(error.item()))
     if value > float(cfg.smoke.hook_max_abs):
         raise RuntimeError(f"hook error {value}")
-    return f"blocks {blocks} hidden {hidden} hook_abs {value:.4e}"
+    return f"blocks {blocks} hidden {hidden} layers 0..{blocks} hook_abs {value:.4e}"
 
 
 def _forward_with_hooks(model, input_ids, block_numbers):

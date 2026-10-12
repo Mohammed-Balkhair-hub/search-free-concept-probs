@@ -1,0 +1,13 @@
+date 20261012
+python 3.12.10
+platform Windows-11-10.0.26200-SP0
+
+PASS 1 import libraries: transformers=4.46.3, accelerate=1.15.0, torch=2.14.0+cu130, h5py=3.16.0, pandas=3.0.5, pyarrow=25.0.1, datasets=5.0.1, huggingface_hub=0.36.2, requests=2.34.2, sklearn=1.9.1, scipy=1.17.1, statsmodels=0.15.0, safetensors=0.8.0, skops=0.15.0, matplotlib=3.11.2, pytest=9.1.1, tqdm=4.70.1, xxhash=imported, mlflow=3.16.0, omegaconf=2.3.1
+PASS 2 gpu visible: NVIDIA GeForce RTX 3060 Ti 8.00 GiB cuda 13.0
+PASS 3 bf16 matmul: relative error 2.8818e-03
+PASS 4 tinyllama forward: blocks 22 hidden 2048 layers 0..22 hook_abs 0.0000e+00
+PASS 5 qwen7b offload: peak_gib 5.13
+PASS 6 offload equivalence: min cosine 1.000000 max abs 0.0000e+00
+PASS 7 hdf5 locking: long path chars 220; second writer rejected
+PASS 8 lockfile: 149 packages match
+PASS 9 version combinations: imports and one-line checks passed
