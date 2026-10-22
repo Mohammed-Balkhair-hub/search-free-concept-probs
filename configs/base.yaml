@@ -707,6 +707,7 @@ statistics:
   bootstrap_confidence: 0.95
   match_margin: 0.02
   n_concepts: 40
+  table_significant_digits: 3
 layers:
   selection_excludes_embedding: true
   selection_estimators:

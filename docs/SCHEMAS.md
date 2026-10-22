@@ -258,6 +258,7 @@ statistics.bootstrap_resamples
 statistics.bootstrap_confidence
 statistics.match_margin
 statistics.n_concepts
+statistics.table_significant_digits
 layers.selection_excludes_embedding
 layers.selection_estimators
 layers.choice_estimators

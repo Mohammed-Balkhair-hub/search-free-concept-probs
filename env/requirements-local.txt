@@ -26,3 +26,6 @@ multiprocess==0.70.16
 # Added for Task T07 (metrics); same versions as the lockfile.
 scikit-learn==1.9.1
 scipy==1.17.1
+# Added for Task T13 (statistics); same versions as the lockfile.
+statsmodels==0.15.0
+patsy==1.0.3
