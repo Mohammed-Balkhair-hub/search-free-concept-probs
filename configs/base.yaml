@@ -93,6 +93,29 @@ splits:
     fit: fit
     thr: thr
     test: test
+  filename_template: splits_s{seed}.parquet
+  e6_datasets:
+  - mwe
+  - tqa
+  - halud
+s0:
+  experiment: S0
+  task_id: T04
+  owner: SA
+  model: tinyllama
+  dataset: mwe
+  cache_subset: dev
+  seed: 11
+  layer_rule: copied
+  estimator: mm
+  threshold_rule: none
+  threshold_split: none
+  objective: none
+  label_mode: real
+  eval_split: thr
+  metric: auroc
+  auroc_expected: 0.5
+  auroc_tolerance: 0.01
 prompts:
   chat_template: false
   max_len: 512
