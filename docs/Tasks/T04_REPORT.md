@@ -42,7 +42,7 @@ Branch `sa/T04-splits-s0`, from `main` at `3a51fe1`.
 | `tests/splits/test_splits_data.py` | acceptance tests (a)–(e) on the real files (44 tests, skipped when `data/` is absent) |
 | `docs/DATA.md` | new Splits section with counts, the short MWE concepts, and 33 hashes |
 | `docs/DECISIONS.md` | one entry dated 2026-10-26 (Task T04, SA) |
-| `docs/reports/T04_report.md` | this report |
+| `docs/Tasks/T04_REPORT.md` | this report |
 
 Nothing under `metrics/`, `directions/`, `config/`, `logging/` or `extract/` was edited.
 
@@ -180,8 +180,7 @@ Run `20261026-190433-T04-tinyllama-mwe-s11`. Every item has identical `prompt_te
 6. **Config snapshot shows the wrong task ID** (`probepipe.logging`, MB). `logs/<run_id>/config.yaml` records top-level `task_id: T01`, the `base.yaml` default, even for T04 runs. `start_run` takes the task ID as an argument but does not put it into the snapshot. `run.log` and the MLflow tags are correct.
 7. **The `make_splits.py` run ID names a model** (`…-T04-qwen1.5b-mwe-s11`), although splits are model-independent. This follows T02's `build_manifests.py`, which also keeps the default overrides. TA may prefer a different convention.
 8. **Equal-size concepts share an index permutation**, both in the T03 S0 subset and in T04's splits (Decision 2). This is harmless because the items are unrelated questions. It is why every S0 concept has exactly 204 fit and 80 thr rows.
-9. **Report location.** Earlier task reports are in `docs/Tasks/`. This one is in `docs/reports/`, as the T04 brief asked. It can be moved before the PR if the team prefers one folder.
-10. **`mwe` is 90,800 rows, not 92,000.** This was already recorded by T02 (three short files) and is not new.
+9. **`mwe` is 90,800 rows, not 92,000.** This was already recorded by T02 (three short files) and is not new.
 
 ## 12. How to reproduce
 
