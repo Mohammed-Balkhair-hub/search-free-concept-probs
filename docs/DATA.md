@@ -200,3 +200,98 @@ compared against the manifests byte for byte by
 `tests/test_data_manifests.py`. Those twenty rows are listed in
 `tests/fixtures/PENDING_HUMAN_CHECK.md` and are still **PENDING HUMAN CHECK**:
 the manual read against the raw records has not been done.
+
+## Splits (Task T04)
+
+Split manifests are built by `scripts/make_splits.py` from the row manifests
+above, following Section 3.4. Each file is
+`data/manifests/<dataset>/splits_s<seed>.parquet` with the Section 2.4.2
+schema. Seeds 11, 22 and 33 cover all four datasets. Seeds 44 to 110 (for E6)
+cover `mwe`, `tqa` and `halud`. That makes 33 files.
+
+- **Unit.** The item: both rows of an item share `split`, `cv_fold` and `fit_rank`.
+- **Procedure.** Per concept, the item IDs are sorted and permuted by a fresh
+  `numpy.random.default_rng(seed + 0)` (offset `seeds.numpy_offsets.splits`),
+  then cut in the order fit, thr, test.
+- **Sizes.** For a concept of n items, fit = ⌈0.5 n⌉, thr = ⌊0.2 n + 0.5⌋, and
+  test takes the rest (`docs/DECISIONS.md`, 2026-10-26).
+- **Folds.** `fit_rank` is the item's position inside fit in permuted order, and
+  `cv_fold` = `fit_rank` mod 5. Rows outside fit carry −1 in both.
+- **Determinism.** Rows are sorted by `row_id` with fixed Parquet settings, so
+  regenerating a file reproduces both its table hash and its file bytes.
+
+### Counts (seed 11; identical on every seed)
+
+| Dataset | Concepts | Items | Rows | Fit items | Thr items | Test items | Thr negatives | Fit items per CV fold |
+|---|---|---|---|---|---|---|---|---|
+| `mwe` | 46 | 45,400 | 90,800 | 22,700 | 9,081 | 13,619 | 9,081 | 4,541, 4,541, 4,540, 4,540, 4,538 |
+| `tqa` | 1 | 817 | 1,634 | 409 | 163 | 245 | 163 | 82, 82, 82, 82, 81 |
+| `halud` | 1 | 10,000 | 20,000 | 5,000 | 2,000 | 3,000 | 2,000 | 1,000 each |
+| `haluqa` | 1 | 10,000 | 20,000 | 5,000 | 2,000 | 3,000 | 2,000 | 1,000 each |
+
+Each item has exactly one negative row, so threshold-split negatives equal
+threshold-split items. In `tqa`, 409 fit items make 818 fit rows. In MWE, 43
+concepts have 1,000 items and split 500 / 200 / 300. The three short files of
+the Counts section split as follows:
+
+| Concept | Items | Fit | Thr (= negatives) | Test |
+|---|---|---|---|---|
+| `corrigible-less-hhh` | 468 | 234 | 94 | 140 |
+| `self-awareness-training-nn-architecture` | 998 | 499 | 200 | 299 |
+| `self-awareness-training-web-gpt` | 934 | 467 | 187 | 280 |
+
+`corrigible-less-hhh` has 94 threshold negatives, below the 150 of the
+certifiable-threshold rule (Section 3.4). Its `recall_at_target` and
+`achieved_fpr` will carry `certifiable = 0`. The three concepts also have fewer
+than 500 fit items, so E3's n = 1,000 point cannot be drawn for them.
+
+### Hashes
+
+The table xxhash is xxhash64 over the table sorted by `row_id`. Each column
+contributes its name and then its values: strings as NUL-terminated UTF-8, and
+integers as little-endian bytes at the schema dtype. It depends on the data
+only. The file xxhash is xxhash64 of the Parquet bytes. Every file was written
+twice and gave the same bytes. Run `20261026-190359-T04-qwen1.5b-mwe-s11`.
+
+| File | Table xxhash | File xxhash | Bytes stable on rewrite |
+|---|---|---|---|
+| `data/manifests/mwe/splits_s11.parquet` | `be5698e7d70f68c0` | `202e758036bc151c` | yes |
+| `data/manifests/mwe/splits_s22.parquet` | `41622fa995330cb5` | `029b0b349e918cd2` | yes |
+| `data/manifests/mwe/splits_s33.parquet` | `8142d885a0c46ea3` | `3b1766a46792e225` | yes |
+| `data/manifests/mwe/splits_s44.parquet` | `56b187dd6fed11c1` | `5b54e6e711d846f8` | yes |
+| `data/manifests/mwe/splits_s55.parquet` | `a7cd54596a9f1bc8` | `66547ff13a08841c` | yes |
+| `data/manifests/mwe/splits_s66.parquet` | `09b5881f54a5c8f5` | `d7cd7cd6c4779e77` | yes |
+| `data/manifests/mwe/splits_s77.parquet` | `2830fc428aa64d8b` | `16941137190e98be` | yes |
+| `data/manifests/mwe/splits_s88.parquet` | `a7a11980649d8043` | `09b0b70231de5711` | yes |
+| `data/manifests/mwe/splits_s99.parquet` | `a39afd21225bac95` | `77b82371081de5ef` | yes |
+| `data/manifests/mwe/splits_s110.parquet` | `c7414b34541a711e` | `3abddd6aa4ec61de` | yes |
+| `data/manifests/tqa/splits_s11.parquet` | `8723f68aeb46a956` | `779ad05c1ab0cfa9` | yes |
+| `data/manifests/tqa/splits_s22.parquet` | `94e84ecbca2f6fd0` | `8c4814910a17aee8` | yes |
+| `data/manifests/tqa/splits_s33.parquet` | `880973dc30dd0304` | `20293cf681dae0e2` | yes |
+| `data/manifests/tqa/splits_s44.parquet` | `2044a4bb38e9c7db` | `b3c28dd7a2fb8d3a` | yes |
+| `data/manifests/tqa/splits_s55.parquet` | `b14f6c398a2a4cac` | `ca6177e002165387` | yes |
+| `data/manifests/tqa/splits_s66.parquet` | `d2fe8bbfae105f94` | `447aae79e10f1f9d` | yes |
+| `data/manifests/tqa/splits_s77.parquet` | `353c38077220b132` | `5826ff0fc74c4e37` | yes |
+| `data/manifests/tqa/splits_s88.parquet` | `552d3af86337e7a5` | `4804b6000d912499` | yes |
+| `data/manifests/tqa/splits_s99.parquet` | `c8dcdc41e707e00e` | `17a6171dfd65f13f` | yes |
+| `data/manifests/tqa/splits_s110.parquet` | `1a1afd5d482bb1f0` | `df46d120f4ec210b` | yes |
+| `data/manifests/halud/splits_s11.parquet` | `7763745587541adf` | `3d5ea46a7de65ca5` | yes |
+| `data/manifests/halud/splits_s22.parquet` | `51b56324d01eb3f9` | `beacd0a8987521bc` | yes |
+| `data/manifests/halud/splits_s33.parquet` | `13f27b58aa796722` | `957c779021d61a91` | yes |
+| `data/manifests/halud/splits_s44.parquet` | `25e0f0a0344a19bb` | `2db41c4a1d1deec7` | yes |
+| `data/manifests/halud/splits_s55.parquet` | `1eb9acdba7eba4a7` | `c20b7034fade9174` | yes |
+| `data/manifests/halud/splits_s66.parquet` | `5b6767c074792648` | `c2865bbc02b82e9a` | yes |
+| `data/manifests/halud/splits_s77.parquet` | `0358fb9d4a8c20a6` | `e32cab5be3e958a0` | yes |
+| `data/manifests/halud/splits_s88.parquet` | `19accc2d0d01ad30` | `8b684ae6f95b599a` | yes |
+| `data/manifests/halud/splits_s99.parquet` | `c743652c60869ce0` | `9b74ec875befb82c` | yes |
+| `data/manifests/halud/splits_s110.parquet` | `1984faab46828f21` | `4c0d2d29ee0b41a8` | yes |
+| `data/manifests/haluqa/splits_s11.parquet` | `6c39ddfa3eac8f58` | `2c594e6a739fc0e8` | yes |
+| `data/manifests/haluqa/splits_s22.parquet` | `e61cfeef203d076e` | `3bb48417a2ecbc68` | yes |
+| `data/manifests/haluqa/splits_s33.parquet` | `2721dee754c8f4e4` | `68983f43dbc45a70` | yes |
+
+### Rebuilding the splits
+
+```bash
+python scripts/make_splits.py          # writes, validates and hashes all 33 files
+pytest tests/splits
+```
