@@ -50,3 +50,18 @@ Changes to a `DECISION` in the implementation plan are recorded here.
 - Results tables print numbers with 3 significant digits (`statistics.table_significant_digits`). The plan fixes 6 for the canonical CSV only.
 - `statsmodels==0.15.0` is added to `pyproject.toml`, and it and its dependency `patsy==1.0.3` to `env/requirements-local.txt`, at the lockfile versions. No package is added to the frozen environment.
 - Section 3.8's "mean ± standard deviation across seeds" is computed on the across-concept mean of each seed: for one setting, the concept mean per seed; for a comparison, the per-seed difference of the two concept means. The standard deviation is the sample one (`ddof=1`), since the 3 (or 10 for E6) seeds are a sample of possible seeds. The results-table formatter refuses a row without it, so a table cannot be printed from fewer than two seeds.
+
+## 2026-10-26 (Task T04, SA)
+
+- **Split sizes.** For a concept of n items: fit = ⌈0.5 n⌉, thr = ⌊0.2 n + 0.5⌋ (round half up, not Python's banker's `round`), and test = n − fit − thr. The plan asks for two things: each part within ±1 item of 50/20/30 (Section 2.4.2), and an odd count rounding toward fit (T04 risks). This rule meets both.
+  - **Why it works.** fit is over its share by 0 to 0.5 items. thr is within 0.4 (0.2 n is a multiple of 0.2, so it never sits at .5). test is therefore off by less than 1.
+  - **Two simpler rules each break one constraint.**
+    - *Giving every leftover to fit* (thr = ⌊0.2 n⌋, test = ⌊0.3 n⌋) breaks the tolerance. At n = 9 it gives fit 6 against 4.5.
+    - *Rounding thr and test half up and giving fit the remainder* breaks "toward fit". At n = 3 it gives fit 1 against 1.5.
+  - **This rule on the same cases.** n = 9 gives 5 / 2 / 2 and n = 3 gives 2 / 1 / 0.
+  - **Check.** A unit test sweeps n = 1 … 2000 with the validator's own comparison.
+  - **Large counts.** 1,000 items give 500 / 200 / 300 and 817 give 409 / 163 / 245.
+- **One generator per concept.** Each concept gets a fresh `default_rng(seed + numpy_offsets.splits)`, as T03 does for the S0 subset, so a concept's split does not depend on which other concepts are in a manifest or subset. One consequence: concepts with the same item count get the same permutation of item indices. For example, item `00017` lands in the same split in every 1,000-item MWE concept. The items themselves are unrelated questions, so this does not couple the concepts' results.
+- **Split-file hash.** "xxhash of the sorted table" (Section 2.4.2) is computed column by column on the table sorted by `row_id`: the column name, then the values (strings as NUL-terminated UTF-8, integers as little-endian bytes at the schema dtype). This hash does not depend on Parquet or pandas versions. The Parquet file bytes are also hashed and are stable across rewrites; both are in `docs/DATA.md`.
+- **S0 numeric check settings.** The check uses split seed 11 (`s0.seed`) and only the 200 cached items per concept. With this split that is 102 fit items (204 rows) and 40 thr items (80 rows) per concept. The metric rows use `eval_split = thr`, `threshold_rule = none`, `n_train` = the prompt-only fit rows, and `canonical = false`, since TinyLlama is development-only. The copied layer is ⌊0.57 × L + 0.5⌋, which is 13 on TinyLlama.
+- **Temporary `mm`.** Until T05 is merged, `mm` is computed in `probepipe.splits.s0.mm_direction` as the difference of class means in float64. It is marked `TEMPORARY until T05 merged`. AUROC comes from T07's `probepipe.metrics.auroc`.
