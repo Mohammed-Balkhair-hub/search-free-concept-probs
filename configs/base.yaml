@@ -627,6 +627,7 @@ concepts:
     download_via: huggingface-hub
 directions:
   covariance_dtype: float64
+  cholesky_jitter: 1.0e-06
   score: dot_no_intercept
   names:
   - mm
@@ -749,6 +750,8 @@ reproducibility:
   read_dtype: float32
   cosine_min: 0.999
   max_abs_diff: 0.02
+  scaled_error_max: 1.0
+  check_rows: 64
   activation_abs_max: 60000
   canonical_requires_clean_git: true
 cache:

@@ -228,6 +228,7 @@ concepts.held_out_positions
 concepts.count_verified
 concepts.entries
 directions.covariance_dtype
+directions.cholesky_jitter
 directions.score
 directions.names
 directions.closed_form_selection
@@ -289,6 +290,8 @@ reproducibility.storage_dtype
 reproducibility.read_dtype
 reproducibility.cosine_min
 reproducibility.max_abs_diff
+reproducibility.scaled_error_max
+reproducibility.check_rows
 reproducibility.activation_abs_max
 reproducibility.canonical_requires_clean_git
 cache.chunk_rows
@@ -468,6 +471,44 @@ Path: `probes/<run_id>/<concept>_<estimator>_L<layer>_s<seed>.safetensors`.
 | `scale_mean`, `scale_std` | float32 vectors, only for `cvlr` and `copylr` |
 
 Metadata strings: `model_short`, `model_revision`, `dataset`, `concept`, `layer`, `estimator`, `lambda`, `n_train_rows`, `seed`, `split_manifest_xxhash`, `rule_order`, `run_id`, `git_commit`. `validate_probe` checks a file path.
+
+## Direction estimator interface (T05)
+
+Code: `src/probepipe/directions/`. Every estimator of Section 3.5 is a subclass of `DirectionEstimator` and is created by name:
+
+```python
+from probepipe.directions import get_estimator
+
+direction = get_estimator("lw", cfg).fit(acts, labels, item_ids, seed)
+scores = direction.score(other_acts)   # float64, s = beta . x, no intercept
+```
+
+Inputs of `fit`:
+
+| Argument | Type | Content |
+|---|---|---|
+| `acts` | float32 `(n, D)` | one layer's fit rows, as `read_layer` returns them |
+| `labels` | int `(n,)` | values in `labels.positive` / `labels.negative`; both classes present |
+| `item_ids` | `(n,)` | the rows' item IDs (used by `cvlr` for grouped folds) |
+| `seed` | int | the run seed, recorded; the closed-form estimators do not use it |
+
+Output, a frozen `Direction`:
+
+| Field | Type | Content | Goes to |
+|---|---|---|---|
+| `estimator` | str | Section 3.5 name | probe metadata `estimator` |
+| `beta` | float64 `(D,)` | the direction, always in raw activation space | probe tensor `beta` (stored float32) |
+| `mu_pos`, `mu_neg` | float64 `(D,)` | class means of the rows used | probe tensors `mu_pos`, `mu_neg` |
+| `lam` | float | shrinkage (`lw`, `oas`) or regularisation (`cvlr`, `copylr`) constant actually used; NaN for `mm` | probe metadata `lambda`, metrics `lambda` |
+| `n_train` | int | rows used | probe metadata `n_train_rows`, metrics `n_train` |
+| `fit_seconds` | float | wall time of the fit after the input checks | metrics `fit_seconds` |
+| `jittered` | bool | true only if the Cholesky jitter of T05 step 6 was needed | run log |
+| `scale_mean`, `scale_std` | float64 `(D,)` or None | z-scoring statistics, set only by `cvlr`/`copylr` | probe tensors `scale_mean`, `scale_std` |
+| `details` | dict | estimator-specific extras (for example T08's CV grid) | not stored in the probe file |
+
+Rules shared by every estimator: activations are cast to `directions.covariance_dtype` (float64) before any arithmetic; class means come from the base class; the input checks reject non-float32 input, labels outside {0, 1}, a missing class, mismatched lengths and non-finite values. `lw` and `oas` fit `LedoitWolf` / `OAS` with `assume_centered=True` on the class-centred residuals and solve with Cholesky; if the factorisation fails, `directions.cholesky_jitter` × trace/D is added to the diagonal once and a warning is logged.
+
+To add an estimator (T08): subclass `DirectionEstimator`, set `name`, implement `_fit(x, labels, item_ids, seed, mu_pos, mu_neg) -> FitParts(beta, lam, ...)`, and call `register_estimator(cls)`.
 
 ## 2.4.5 Metrics file
 
