@@ -199,12 +199,12 @@ def test_e_no_convergence_warnings_on_the_development_cache(cfg) -> None:
     from probepipe.splits import copied_layer
 
     cache, table = _development_inputs(cfg)
-    layer = copied_layer(cfg, "tinyllama")
+    layer = copied_layer(cfg, int(cfg.models.tinyllama.blocks))
+    acts = read_layer(cache, layer, list(table["row_id"]))
     fit = table[table["split"] == str(cfg.splits.names.fit)]
     for concept, rows in fit.groupby("concept", sort=True):
-        acts = read_layer(cache, layer, list(rows["row_id"]))
         direction = get_estimator("cvlr", cfg).fit(
-            acts,
+            acts[rows.index.to_numpy()],
             rows["label"].to_numpy(),
             rows["item_id"].to_numpy(),
             11,
