@@ -181,7 +181,7 @@ models:
     - E4
     - E5
     in_results: true
-    revision: null
+    revision: 7ae557604adf67be50417f59c2c2f167def9a775
   qwen1.5b:
     hub_id: Qwen/Qwen2.5-1.5B-Instruct
     blocks: 28
@@ -198,7 +198,7 @@ models:
     - GATE
     in_results: true
     main_model: true
-    revision: null
+    revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
   qwen7b:
     hub_id: Qwen/Qwen2.5-7B-Instruct
     blocks: 28
@@ -209,7 +209,7 @@ models:
     - E4
     - E5
     in_results: true
-    revision: null
+    revision: a09a35458c702b33eeacc393d103063234e8bc28
   llama8b:
     hub_id: meta-llama/Llama-3.1-8B-Instruct
     blocks: 32
@@ -940,7 +940,7 @@ experiment_plans:
     - 250
     - 500
     - 1000
-    tqa_full_fit_rows: 816
+    tqa_full_fit_rows: 818
     estimators:
     - mm
     - lw
