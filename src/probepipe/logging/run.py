@@ -75,7 +75,7 @@ class start_run:
 
     def __enter__(self) -> Run:
         configure_process()
-        cfg = load_config(self.experiment, self.overrides, root=self.root)
+        cfg = _with_task_id(load_config(self.experiment, self.overrides, root=self.root), self.task_id)
         self.cfg = cfg
         owner = cfg.project.owner if self.owner is None else self.owner
         dirty = working_tree_dirty(self.root)
@@ -149,6 +149,20 @@ class start_run:
         for handler in self._handlers:
             logger.removeHandler(handler)
             handler.close()
+
+
+def _with_task_id(cfg: DictConfig, task_id: str) -> DictConfig:
+    """The merged config with `task_id` set to this run's task.
+
+    `base.yaml` holds a default `task_id`; without this, every snapshot and
+    MLflow param set would name that default instead of the task that ran.
+    """
+    if cfg.task_id == task_id:
+        return cfg
+    editable = OmegaConf.create(OmegaConf.to_container(cfg, resolve=True))
+    editable.task_id = task_id
+    OmegaConf.set_readonly(editable, True)
+    return editable
 
 
 def make_run_id(cfg: DictConfig, task_id: str, when: datetime | None = None) -> str:

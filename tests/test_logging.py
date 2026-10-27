@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import mlflow
 import pytest
+from omegaconf import OmegaConf
 
 from probepipe.logging.run import DirtyTreeError, start_run
 from probepipe.schemas import validate_config_snapshot
@@ -46,3 +47,20 @@ def test_canonical_run_refuses_a_dirty_tree(tmp_path, monkeypatch) -> None:
             tracking_uri=tmp_path / "mlruns",
         ):
             pass
+
+
+def test_snapshot_records_the_task_that_ran(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("probepipe.logging.run.working_tree_dirty", lambda root: False)
+    tracking = tmp_path / "mlruns"
+    with start_run(
+        task_id="T04",
+        overrides={"run_id": "t04-task-id"},
+        log_root=tmp_path / "logs",
+        tracking_uri=tracking,
+    ) as run:
+        pass
+    snapshot = OmegaConf.load(run.log_dir / "config.yaml")
+    assert snapshot.task_id == "T04"
+    validate_config_snapshot(run.log_dir / "config.yaml")
+    mlflow.set_tracking_uri(tracking)
+    assert mlflow.get_run(run.mlflow_run_id).data.params["task_id"] == "T04"
