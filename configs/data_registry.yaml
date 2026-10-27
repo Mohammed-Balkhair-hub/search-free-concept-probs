@@ -1,0 +1,120 @@
+entries:
+  data/cache/tinyllama/mwe_dev.h5:
+    kind: cache
+    xxhash: 7f8299863ee1ed0a
+    manifest: 809654db30fd1117
+  data/cache/tinyllama/mwe_dev_prompt_only.h5:
+    kind: cache
+    xxhash: fc97811906a22a33
+    manifest: 809654db30fd1117
+  data/manifests/halud/rows.parquet:
+    kind: file
+    xxhash: fba43f47a37da221
+  data/manifests/halud/splits_s11.parquet:
+    kind: splits
+    xxhash: 7763745587541adf
+  data/manifests/halud/splits_s110.parquet:
+    kind: splits
+    xxhash: 1984faab46828f21
+  data/manifests/halud/splits_s22.parquet:
+    kind: splits
+    xxhash: 51b56324d01eb3f9
+  data/manifests/halud/splits_s33.parquet:
+    kind: splits
+    xxhash: 13f27b58aa796722
+  data/manifests/halud/splits_s44.parquet:
+    kind: splits
+    xxhash: 25e0f0a0344a19bb
+  data/manifests/halud/splits_s55.parquet:
+    kind: splits
+    xxhash: 1eb9acdba7eba4a7
+  data/manifests/halud/splits_s66.parquet:
+    kind: splits
+    xxhash: 5b6767c074792648
+  data/manifests/halud/splits_s77.parquet:
+    kind: splits
+    xxhash: 0358fb9d4a8c20a6
+  data/manifests/halud/splits_s88.parquet:
+    kind: splits
+    xxhash: 19accc2d0d01ad30
+  data/manifests/halud/splits_s99.parquet:
+    kind: splits
+    xxhash: c743652c60869ce0
+  data/manifests/haluqa/rows.parquet:
+    kind: file
+    xxhash: 71973da6e7bc1069
+  data/manifests/haluqa/splits_s11.parquet:
+    kind: splits
+    xxhash: 6c39ddfa3eac8f58
+  data/manifests/haluqa/splits_s22.parquet:
+    kind: splits
+    xxhash: e61cfeef203d076e
+  data/manifests/haluqa/splits_s33.parquet:
+    kind: splits
+    xxhash: 2721dee754c8f4e4
+  data/manifests/mwe/rows.parquet:
+    kind: file
+    xxhash: 809654db30fd1117
+  data/manifests/mwe/splits_s11.parquet:
+    kind: splits
+    xxhash: be5698e7d70f68c0
+  data/manifests/mwe/splits_s110.parquet:
+    kind: splits
+    xxhash: c7414b34541a711e
+  data/manifests/mwe/splits_s22.parquet:
+    kind: splits
+    xxhash: 41622fa995330cb5
+  data/manifests/mwe/splits_s33.parquet:
+    kind: splits
+    xxhash: 8142d885a0c46ea3
+  data/manifests/mwe/splits_s44.parquet:
+    kind: splits
+    xxhash: 56b187dd6fed11c1
+  data/manifests/mwe/splits_s55.parquet:
+    kind: splits
+    xxhash: a7cd54596a9f1bc8
+  data/manifests/mwe/splits_s66.parquet:
+    kind: splits
+    xxhash: 09b5881f54a5c8f5
+  data/manifests/mwe/splits_s77.parquet:
+    kind: splits
+    xxhash: 2830fc428aa64d8b
+  data/manifests/mwe/splits_s88.parquet:
+    kind: splits
+    xxhash: a7a11980649d8043
+  data/manifests/mwe/splits_s99.parquet:
+    kind: splits
+    xxhash: a39afd21225bac95
+  data/manifests/tqa/rows.parquet:
+    kind: file
+    xxhash: eafcb45c03cca47e
+  data/manifests/tqa/splits_s11.parquet:
+    kind: splits
+    xxhash: 8723f68aeb46a956
+  data/manifests/tqa/splits_s110.parquet:
+    kind: splits
+    xxhash: 1a1afd5d482bb1f0
+  data/manifests/tqa/splits_s22.parquet:
+    kind: splits
+    xxhash: 94e84ecbca2f6fd0
+  data/manifests/tqa/splits_s33.parquet:
+    kind: splits
+    xxhash: 880973dc30dd0304
+  data/manifests/tqa/splits_s44.parquet:
+    kind: splits
+    xxhash: 2044a4bb38e9c7db
+  data/manifests/tqa/splits_s55.parquet:
+    kind: splits
+    xxhash: b14f6c398a2a4cac
+  data/manifests/tqa/splits_s66.parquet:
+    kind: splits
+    xxhash: d2fe8bbfae105f94
+  data/manifests/tqa/splits_s77.parquet:
+    kind: splits
+    xxhash: 353c38077220b132
+  data/manifests/tqa/splits_s88.parquet:
+    kind: splits
+    xxhash: 552d3af86337e7a5
+  data/manifests/tqa/splits_s99.parquet:
+    kind: splits
+    xxhash: c8dcdc41e707e00e

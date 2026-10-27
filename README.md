@@ -109,6 +109,16 @@ python scripts/smoke_test.py
 
 The smoke test should print nine `PASS` lines. Workstation notes are in [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
 
+## Data check
+
+`data/` is not in git, so each machine builds its own manifests, splits and caches. After building them, and before running experiments, check them against the shared hashes in `configs/data_registry.yaml`:
+
+```bash
+python scripts/verify_data.py
+```
+
+Every line should read `PASS` (or `MISSING` for files you have not built). A `FAIL` means your copy differs from the one the results use.
+
 ## Layout
 
 | Path | What it holds |
@@ -118,7 +128,7 @@ The smoke test should print nine `PASS` lines. Workstation notes are in [docs/EN
 | `env/` | Pinned package versions |
 | `tests/` | Pytest suite and schema fixtures |
 | `docs/` | Plan, schemas, and environment notes |
-| `scripts/` | Smoke test, the manifest build, activation extraction, and a dummy logged run |
+| `scripts/` | Smoke test, the manifest build, splits, activation extraction, the S0 check, the data check, and a dummy logged run |
 
 ## Documentation
 
