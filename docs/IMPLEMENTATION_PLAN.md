@@ -155,7 +155,7 @@ Each check writes PASS/FAIL to `logs/smoke/smoke_<date>.txt`.
 3. bf16 forward pass: a 1024×1024 bf16 matrix product on the GPU runs and matches the fp32 result within relative error 1e-2.
 4. Small model: load `TinyLlama/TinyLlama-1.1B-Chat-v1.0` in bf16 on the GPU, run one forward pass on a 32-token input, confirm 22 decoder blocks and hidden size 2048 via the config, confirm the hooked hidden state at block 22 equals `output_hidden_states` entry 22 within max abs error 1e-3 (bf16 tolerance).
 5. Offloading: load `Qwen/Qwen2.5-7B-Instruct` in bf16 with `device_map="auto"`, `max_memory={0: "5.5GiB", "cpu": "26GiB"}`; confirm the device map places some blocks on `cpu`; run one forward pass of batch 2 × 64 tokens; peak GPU memory < 7.5 GB; hooked hidden states at blocks 1, 14, 28 are finite and non-zero.
-6. Offload equivalence: load `Qwen/Qwen2.5-0.5B-Instruct` twice, once fully on GPU and once with `max_memory={0: "0.5GiB", "cpu": "26GiB"}` (forces most blocks to CPU); on 16 identical rows, the per-block last-token hidden states must have cosine similarity ≥ 0.999 and max abs difference ≤ 2e-2 (bf16) for every block.
+6. Offload equivalence: load `Qwen/Qwen2.5-0.5B-Instruct` twice, once fully on GPU and once with `max_memory={0: "0.5GiB", "cpu": "26GiB"}` (forces most blocks to CPU); on 16 identical rows, the per-block last-token hidden states must have cosine similarity ≥ 0.999 and max abs difference ≤ 2e-2 (bf16) for every block. Both loads see the same rows in the same batches, so this is the same-batch rule of Section 3.10.
 7. HDF5: create, write, close, reopen read-only, read a chunk; confirm locking behaviour (a second open for writing while open for writing fails).
 8. Lockfile check: the installed set equals `env/requirements.lock.txt` exactly.
 9. Version-combination checks listed in Section 9.2 (import-time checks and one-line functional checks).
@@ -562,7 +562,7 @@ For each model: extract the 6 held-out concepts at all layers; for every layer k
 
 1. Activations are stored float16, read as float32, covariances in float64, scores float64.
 2. Every random choice goes through a `numpy` generator seeded from the run's `seed` plus a fixed per-purpose offset listed in `base.yaml` (splits 0, label shuffle 1000, bootstrap 2000, n-subsampling 3000). No use of the global `numpy.random` state or Python `random`.
-3. GPU extraction is not bit-reproducible across batch compositions (bf16 matrix products are order-dependent). Reproducibility of a cache is therefore defined as: re-extracting the same rows gives cosine similarity ≥ 0.999 and max absolute difference ≤ 2e-2 per (row, layer) against the stored cache (same thresholds as the offload-equivalence check, Section 0.11).
+3. GPU extraction is bit-identical when the same rows go through the same batches, and not bit-reproducible across batch compositions (bf16 matrix products are order-dependent). Reproducibility of a cache therefore has two rules (`DECISION` 2026-10-27, measured in T05; `docs/Tasks/T05_REPORT.md`): **same batches** (resume, offloading, a full re-extraction with the canonical settings): max absolute difference ≤ 2e-2 per (row, layer), observed exactly 0; **different batches** (a re-extracted sample): cosine similarity ≥ 0.999 per (row, layer) and every element within 1.0 standard deviation of its dimension over the stored rows (`reproducibility.scaled_error_max`), checked by `scripts/check_reproducibility.py`. An absolute limit cannot hold across batches, because the bf16 step grows with magnitude and LLM activations have large outlier dimensions; cosine alone is not enough, because those dimensions dominate it and hide errors in the small directions a whitened probe uses.
 4. CPU fitting is deterministic given the seed: sklearn `lbfgs` is deterministic; `GroupKFold` in 1.9.1 is deterministic; `n_jobs` = 4 does not change results.
 5. A canonical run (one whose outputs may enter the frozen file) requires a clean git tree, `canonical: true` in the run tag, one of the listed seeds, and the cache attributes' `model_revision` equal to `models.yaml`.
 6. Floating-point comparisons in tests use absolute tolerance 1e-6 for float64 metrics and 1e-3 for anything derived from float16 activations.
@@ -858,9 +858,9 @@ Every task uses the same template: header table (owner, reviewer, weeks, depends
 
 **Fixed parameters.** As T03.
 
-**Acceptance tests.** T03 tests (c), (d); S0 within 0.5 ± 0.01; truncation count logged (expected zero for `tqa`).
+**Acceptance tests.** T03 tests (c), (d); S0 within 0.5 ± 0.01; truncation count logged (expected zero for `tqa`); `scripts/check_reproducibility.py` passes on each cache; the extraction noise floor of Section 9, issue 9.1.14, is measured on the 6 held-out concepts of `qwen1.5b/mwe` (second extraction with another batching; AUROC change per estimator at every layer) and recorded in `docs/ENVIRONMENT.md`.
 
-**Done when.** Files present, hashed, S0 metrics written.
+**Done when.** Files present, hashed and recorded in `configs/data_registry.yaml`, S0 metrics written, noise floor recorded.
 
 **Risks.** HaluEval-D prompts with knowledge plus long histories exceed 512 tokens often (if more than 20% of rows are truncated, raise to Section 9 and keep going; the answer is never affected).
 
@@ -896,7 +896,7 @@ Every task uses the same template: header table (owner, reviewer, weeks, depends
 
 **Outputs.** `results/runs/<run_id>/metrics.parquet` (`experiment = E1`), gate rows; `report/tables/tab_E1.tex` draft; `fig_E1_factorial.pdf` draft (concept-mean AUROC per cell with bootstrap CIs; a second panel with selectivity).
 
-**Steps.** (1) MB runs the T09 driver over the setting list: 40 × 2 × 4 × 3 = 960 real-label settings plus 960 × 5 shuffled-label repetitions (the shuffled runs refit the same estimator on shuffled labels; `cvlr` reuses the λ and scaling chosen on the real labels, Section 5.3). n = all fit rows (1,000; fewer for the three short concepts of Section 9, issue 9.1.12). Threshold rule `pct`, threshold split `thr`, objective `target_fpr`. (2) TA: η² decomposition (Section 3.8) on the seed-averaged AUROC table; paired Wilcoxon with Holm for the 6 pairwise estimator comparisons at the swept layer and the 4 layer-rule comparisons per estimator; selectivity per cell. (3) TA writes `docs/analysis/E1.md`: the numbers, the tests, and one paragraph on what they say about H1.
+**Steps.** (1) MB runs the T09 driver over the setting list: 40 × 2 × 4 × 3 = 960 real-label settings plus 960 × 5 shuffled-label repetitions (the shuffled runs refit the same estimator on shuffled labels; `cvlr` reuses the λ and scaling chosen on the real labels, Section 5.3). n = all fit rows (1,000; fewer for the three short concepts of Section 9, issue 9.1.13). Threshold rule `pct`, threshold split `thr`, objective `target_fpr`. (2) TA: η² decomposition (Section 3.8) on the seed-averaged AUROC table; paired Wilcoxon with Holm for the 6 pairwise estimator comparisons at the swept layer and the 4 layer-rule comparisons per estimator; selectivity per cell. (3) TA writes `docs/analysis/E1.md`: the numbers, the tests, and one paragraph on what they say about H1.
 
 **Fixed parameters.** `n_train` 1000; rules `pct`; seeds 11, 22, 33; shuffle repetitions 5.
 
@@ -968,7 +968,7 @@ Every task uses the same template: header table (owner, reviewer, weeks, depends
 
 **Outputs.** `results/derived/lambda_copied.json` (step 1); metrics `experiment = E3`; `fig_E3_nsweep.pdf` (AUROC vs n per estimator, one panel per dataset, CI bands); `docs/analysis/E3.md`.
 
-**Steps.** (1) **Copied constant first:** run `cvlr` on `halud`, n = 1,000, seed 11, swept layer, raw scaling; write the chosen λ to `lambda_copied.json`; TA reviews the PR (the value is now fixed for the project). (2) Run the driver: datasets {`mwe` (40 concepts), `tqa`, `halud`} × n ∈ {50, 100, 250, 500, 1000} × estimators {`mm`, `lw`, `oas`, `cvlr`, `copylr`} × seeds {11, 22, 33}; `copylr` skipped on `halud`; for `tqa` the n = 1,000 point is replaced by n = 818 (all fit rows) and labelled as such (Section 9, issue 9.1.3); an MWE concept with fewer fit items than n/2 uses all its fit rows (Section 9, issue 9.1.12). Threshold `pct` on `thr`, target FPR objective. Gates on. (3) TA: per dataset and n, the match/trail/inconclusive classification of Section 3.8 for the chosen closed-form variant vs `cvlr`; the cost of the copied constant = concept-mean AUROC(`cvlr`) − AUROC(`copylr`) per n with CI; fit seconds per estimator per n (the cost half of the objective); recall at target FPR with achieved FPR at every n.
+**Steps.** (1) **Copied constant first:** run `cvlr` on `halud`, n = 1,000, seed 11, swept layer, raw scaling; write the chosen λ to `lambda_copied.json`; TA reviews the PR (the value is now fixed for the project). (2) Run the driver: datasets {`mwe` (40 concepts), `tqa`, `halud`} × n ∈ {50, 100, 250, 500, 1000} × estimators {`mm`, `lw`, `oas`, `cvlr`, `copylr`} × seeds {11, 22, 33}; `copylr` skipped on `halud`; for `tqa` the n = 1,000 point is replaced by n = 818 (all fit rows) and labelled as such (Section 9, issue 9.1.3); an MWE concept with fewer fit items than n/2 uses all its fit rows (Section 9, issue 9.1.13). Threshold `pct` on `thr`, target FPR objective. Gates on. (3) TA: per dataset and n, the match/trail/inconclusive classification of Section 3.8 for the chosen closed-form variant vs `cvlr`; the cost of the copied constant = concept-mean AUROC(`cvlr`) − AUROC(`copylr`) per n with CI; fit seconds per estimator per n (the cost half of the objective); recall at target FPR with achieved FPR at every n.
 
 **Fixed parameters.** `n_grid` [50, 100, 250, 500, 1000]; `lambda_copied` source as Section 3.5.
 
@@ -996,7 +996,7 @@ Every task uses the same template: header table (owner, reviewer, weeks, depends
 
 **Fixed parameters.** `max_memory` GPU `5.5GiB`, CPU `26GiB`; batch 32 (64 allowed as above); `max_len` 512.
 
-**Acceptance tests.** (a) Device map shows blocks on both GPU and CPU. (b) Peak GPU memory < 7.5 GB throughout (logged every 20 batches). (c) Offload-equivalence check on a 64-row subset against a second extraction of the same rows with `max_memory` GPU `3GiB` (a different device split): cosine ≥ 0.999, max abs ≤ 2e-2. (d) No `truncated` row for MWE. (e) Max absolute activation value logged; below 60,000 or the float32 fallback engaged and recorded.
+**Acceptance tests.** (a) Device map shows blocks on both GPU and CPU. (b) Peak GPU memory < 7.5 GB throughout (logged every 20 batches). (c) Offload-equivalence check on a 64-row subset against a second extraction of the same rows, in the same batches, with `max_memory` GPU `3GiB` (a different device split): cosine ≥ 0.999, max abs ≤ 2e-2 (the same-batch rule of Section 3.10). (d) No `truncated` row for MWE. (e) Max absolute activation value logged; below 60,000 or the float32 fallback engaged and recorded.
 
 **Done when.** Both caches final-named, hashed, S0 passed.
 
@@ -1362,7 +1362,7 @@ Fixed agenda: (1) each member: what merged, what is blocked, hours of GPU/CPU us
 
 1. Fresh clone on a second machine; install from the lockfile; `tests/` pass without GPU.
 2. Rebuild all split manifests; xxhashes equal those in `docs/DATA.md`.
-3. Re-extract 64 rows of `qwen1.5b/mwe` and compare to the cache (cosine ≥ 0.999, max abs ≤ 2e-2).
+3. Re-extract 64 rows of `qwen1.5b/mwe` and compare to the cache with the different-batch rule of Section 3.10: `python scripts/check_reproducibility.py --model qwen1.5b --cache mwe` (cosine ≥ 0.999, scaled error ≤ 1.0).
 4. Rerun one E1 setting per estimator from the cache; metrics equal the canonical rows within 1e-6.
 5. Rebuild `results_v1.csv` from `canonical_runs.yaml`; SHA-256 equals `FROZEN.json`.
 6. Regenerate all figures; PDFs byte-identical.
@@ -1398,8 +1398,9 @@ Fixed agenda: (1) each member: what merged, what is blocked, hours of GPU/CPU us
 | 9.1.9 | "40 concepts" in E1 but the layer sweep needs held-out concepts not in the 40 | 46 files: 40 result + 6 held-out (Section 3.2) | say "40 result concepts and 6 held-out" |
 | 9.1.10 | "3 to 10 seeds" | 3 everywhere, 10 for E6 | state it |
 | 9.1.11 | Storage "about 110 GB" | ≈ 62–67 GB by Section 7.4 | update the number |
-| 9.1.12 | Three MWE result concepts have fewer than 500 fit items: `corrigible-less-hhh` 234, `self-awareness-training-web-gpt` 467, `self-awareness-training-nn-architecture` 499; they cannot reach n = 1,000 (E1, E3) and the first cannot reach n = 500 (E3) | at an n a concept cannot reach, it uses all its fit rows and `n_train` records the real count (`DECISION` 2026-10-27, same rule as `tqa` in 9.1.3); all 40 concepts stay in every paired test; E1 and E3 repeat their concept-level comparisons without these three as a check, and report both | say which concepts train on fewer rows, and that excluding them does (or does not) change the conclusions |
 | 9.1.12 | The proposal's S3 lists four rules but reports a target-FPR operating point; two of the rules only define a balanced cut | two objectives (Section 3.6); the operating point uses `pct`; the rule comparison uses the balanced objective | one sentence in the method |
+| 9.1.13 | Three MWE result concepts have fewer than 500 fit items: `corrigible-less-hhh` 234, `self-awareness-training-web-gpt` 467, `self-awareness-training-nn-architecture` 499; they cannot reach n = 1,000 (E1, E3) and the first cannot reach n = 500 (E3) | at an n a concept cannot reach, it uses all its fit rows and `n_train` records the real count (`DECISION` 2026-10-27, same rule as `tqa` in 9.1.3); all 40 concepts stay in every paired test; E1 and E3 repeat their concept-level comparisons without these three as a check, and report both | say which concepts train on fewer rows, and that excluding them does (or does not) change the conclusions |
+| 9.1.14 | Extraction noise reaches the size of the 0.02 match margin for whitened probes. On the TinyLlama development cache, re-extracting with a different batching changes activations by 2–3% (cosine ≥ 0.9993), but rotates the `lw`/`oas` direction to a cosine as low as 0.54 and moves probe AUROC by up to 0.022 (mean 0.003–0.006); `mm` moves by at most 0.012. `lw` shrinks very little (λ ≈ 1e-4 with n < D), so β is poorly determined in low-variance directions | caches are pinned by the data registry and the canonical settings re-extract bit-identically, so results are reproducible from the cache. T12 measures the same noise floor on the main model: it re-extracts the 6 held-out concepts of `qwen1.5b/mwe` with a second batching and reports the AUROC change per estimator; E1 and E3 report that noise floor beside the 0.02 margin | report the extraction noise floor next to every "match" claim |
 
 ### 9.2 Pinned-environment compatibility risks (checked by the smoke test, Section 0.11, check 9)
 

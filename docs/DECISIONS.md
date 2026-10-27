@@ -69,9 +69,36 @@ Changes to a `DECISION` in the implementation plan are recorded here.
 ## 2026-10-27 (consolidation before T05, MB)
 
 - **TruthfulQA uses all 818 fit rows.** T04's split gives `tqa` 409 fit items (818 rows); the plan's 816 came from 817 × 0.5 without the round-toward-fit rule. Wherever the plan says "all 816 fit rows" (Section 9.1.3, T16, T17, T22), it now says 818, and `experiment_plans.E3.tqa_full_fit_rows` is 818. Probing work on TruthfulQA usually uses the whole split and reports the count, rather than trimming to a planned number.
-- **Short MWE concepts use all their fit rows.** `corrigible-less-hhh` (234 fit items), `self-awareness-training-web-gpt` (467) and `self-awareness-training-nn-architecture` (499) cannot reach n = 1,000, and the first cannot reach n = 500. At an n a concept cannot reach, it trains on all its fit rows and `n_train` records the real count. All 40 concepts stay in every paired test, and E1 and E3 repeat their concept-level comparisons without these three and report both (new Section 9.1.12). T04's `subsample_fit` raises for an n that is too large, so the T09 pipeline caps n at the available fit rows before calling it.
+- **Short MWE concepts use all their fit rows.** `corrigible-less-hhh` (234 fit items), `self-awareness-training-web-gpt` (467) and `self-awareness-training-nn-architecture` (499) cannot reach n = 1,000, and the first cannot reach n = 500. At an n a concept cannot reach, it trains on all its fit rows and `n_train` records the real count. All 40 concepts stay in every paired test, and E1 and E3 repeat their concept-level comparisons without these three and report both (new Section 9.1.13; first written as 9.1.12, which was already taken). T04's `subsample_fit` raises for an n that is too large, so the T09 pipeline caps n at the available fit rows before calling it.
 - **`corrigible-less-hhh` is uncertifiable.** Its threshold split has 94 negatives, below the 150 floor of Section 3.4, so its `recall_at_target` and `achieved_fpr` carry `certifiable = 0`. Section 9.1.4 previously said no dataset falls below the floor.
 - **Every Qwen model is pinned.** `qwen1.5b` is pinned at `989aa7980e4cf806f80c7fef2b1adb7bc71aa306`, the revision whose tokenizer T02 used for the answer cap, so the manifests and the main-model extraction use the same tokenizer. `qwen0.5b` (`7ae557604adf67be50417f59c2c2f167def9a775`) and `qwen7b` (`a09a35458c702b33eeacc393d103063234e8bc28`) are pinned at the revisions already downloaded and tested by the smoke test and T03. `llama8b` stays unpinned until its licence is accepted on the Hub.
 - **The config snapshot records the task that ran.** `start_run` sets the snapshot's and MLflow's `task_id` to the run's task. Before this fix every snapshot said `T01`, the `base.yaml` default (found by T04). Snapshots of earlier runs keep the wrong value; their `run.log` and MLflow tags are correct.
 - **Data registry.** `configs/data_registry.yaml` records the expected hash of every shared data file: the 4 row manifests (file xxhash), the 33 split files (T04's table xxhash) and the 2 TinyLlama caches (`acts` xxhash plus the manifest each was built from). `scripts/verify_data.py` checks a machine's copy against it, and `probepipe.data.registry.require_registered` lets an entry point refuse unregistered or changed inputs. Every value matches the hashes published in the T02, T03 and T04 reports, from two machines (macOS and the Windows workstation). New caches are added with `verify_data.py --record`, committed with the change.
 - **Still open:** the reproducibility tolerance of Section 3.10. It is measured at the end of T05, with the closed-form estimators, before the rule is rewritten.
+
+## 2026-10-27 (Task T05, MB)
+
+- This task's branch is `T05-closed-form-estimators`. The plan's pattern is `mb/<task-id>-<slug>`; the branch name was set explicitly, as for T03.
+- **Estimator interface.** Every estimator subclasses `probepipe.directions.DirectionEstimator`. `fit(acts, labels, item_ids, seed)` returns a `Direction` with β, μ₊, μ₋, λ, the row count and the fit time; the base class does the input checks, the float64 cast and the class means, so T08's baselines are checked, timed and logged the same way. `fit_seconds` excludes the input checks and includes everything else (for `cvlr`, the CV grid). λ is NaN for `mm`. Documented in `docs/SCHEMAS.md`.
+- **Jitter constant.** `directions.cholesky_jitter: 1.0e-06` holds the card's jitter, so the code has no numeric literal for it.
+- **Reproducibility rule (Section 3.10), settled by measurement.** The TinyLlama development cache (16,000 rows) was re-extracted under three other batchings (batch 16 / window 1,000; batch 32 / window 2,048, ascending sort; batch 64 / window 4,096) and compared with the stored cache:
+
+  | Measure | Worst over the three batchings |
+  |---|---|
+  | rows bit-identical | 2,504 to 14,472 of 16,000 (the rows whose batch did not change) |
+  | max absolute difference | 0.75 |
+  | min cosine per (row, layer) | 0.99931 |
+  | max error / dimension's standard deviation | 0.57 |
+  | relative L2 error per (row, layer) | at most 3.7% |
+
+  The rule is now: same batches, max abs ≤ 2e-2 (observed 0); different batches, cosine ≥ 0.999 and every element within 1.0 standard deviation of its dimension (`reproducibility.scaled_error_max`; observed 0.57 at worst, so the limit has a margin of almost 2). `scripts/check_reproducibility.py` implements the Section 8.3 check; on 64 rows of the development cache it gives cosine 0.99968 and scaled error 0.32 (pass), where the old absolute rule would fail (0.375). Section 3.10, Section 0.11 check 6, T18 (c) and Section 8.3 step 3 now say which rule applies.
+- **Extraction noise reaches the 0.02 margin for whitened probes (new Section 9.1.14).** On the same re-extractions, probes fitted on the two copies (8 concepts, layers 1, 13 and 22, split seed 11) give:
+
+  | Estimator | max \|ΔAUROC\| | mean \|ΔAUROC\| | min cosine between the two β |
+  |---|---|---|---|
+  | `mm` | 0.012 | 0.001–0.003 | 0.96 |
+  | `lw` | 0.022 | 0.002–0.009 | 0.55 |
+  | `oas` | 0.022 | 0.001–0.006 | 0.54 |
+
+  `lw` and `oas` shrink very little here (λ ≈ 1e-4 and 2e-3 with 1,000 rows and D = 2,048), so a 2–3% change in the activations rotates β a lot. Results stay reproducible, because caches are pinned by the data registry and the canonical settings re-extract bit-identically. But the noise is about the size of E1/E3's 0.02 match margin, so T12 measures it on the main model and E1 and E3 report it beside every "match" claim. Measured on TinyLlama only; the main model may differ.
+- Section 9.1 rows added on 2026-10-27 are numbered 9.1.13 (short MWE concepts) and 9.1.14 (extraction noise); 9.1.12 is the plan's original row on S3's rules.

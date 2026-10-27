@@ -128,7 +128,7 @@ Every line should read `PASS` (or `MISSING` for files you have not built). A `FA
 | `env/` | Pinned package versions |
 | `tests/` | Pytest suite and schema fixtures |
 | `docs/` | Plan, schemas, and environment notes |
-| `scripts/` | Smoke test, the manifest build, splits, activation extraction, the S0 check, the data check, and a dummy logged run |
+| `scripts/` | Smoke test, the manifest build, splits, activation extraction, the S0 check, the data check, the cache reproducibility and extraction-noise checks, and a dummy logged run |
 
 ## Documentation
 
