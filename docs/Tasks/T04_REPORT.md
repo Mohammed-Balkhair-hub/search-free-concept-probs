@@ -1,6 +1,6 @@
 # T04 report: splits, seeds and the S0 position check
 
-Owner: SA. Reviewer: TA. Branch: `sa/T04-splits-s0` (not pushed). Date: 2026-10-26.
+Owner: SA. Reviewer: TA. Branch: `sa/T04-splits-s0` (pushed). Date: 2026-10-26.
 
 ## 1. Summary
 
