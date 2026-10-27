@@ -152,7 +152,7 @@ def test_inputs_are_checked(cfg) -> None:
 
 
 def test_registry_and_subclassing(cfg) -> None:
-    assert available_estimators()[:3] == ["lw", "mm", "oas"]
+    assert {"lw", "mm", "oas"} <= set(available_estimators())
     with pytest.raises(DirectionError):
         get_estimator("nope", cfg)
     if "cvlr" not in available_estimators():
@@ -167,6 +167,7 @@ def test_registry_and_subclassing(cfg) -> None:
 
     from probepipe import directions
 
+    previous = directions._REGISTRY.get("copylr")
     register_estimator(Copy)
     try:
         acts, labels, items, _ = _gaussian(np.random.default_rng(6), 10, 4)
@@ -174,6 +175,8 @@ def test_registry_and_subclassing(cfg) -> None:
         assert direction.lam == 0.5 and direction.details == {"seen_seed": 22}
     finally:
         directions._REGISTRY.pop("copylr", None)
+        if previous is not None:
+            directions._REGISTRY["copylr"] = previous
 
 
 def _development_inputs(cfg):

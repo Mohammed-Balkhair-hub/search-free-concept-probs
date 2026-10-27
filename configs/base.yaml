@@ -682,6 +682,7 @@ directions:
     lambda_source_seed: 11
     not_run_on:
     - halud
+    lambda_file: results/derived/lambda_copied.json
   lw:
     assume_centered: true
     solver: cholesky
@@ -848,6 +849,8 @@ probe:
   scaled_estimators:
   - cvlr
   - copylr
+  cv_grid_suffix: _cvgrid.parquet
+  model_suffix: .skops
 enums:
   experiment:
   - E1

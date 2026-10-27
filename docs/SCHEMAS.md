@@ -249,6 +249,7 @@ directions.copylr.lambda_source_n_train
 directions.copylr.lambda_source_model
 directions.copylr.lambda_source_seed
 directions.copylr.not_run_on
+directions.copylr.lambda_file
 directions.lw.assume_centered
 directions.lw.solver
 directions.oas.assume_centered
@@ -339,6 +340,8 @@ gates.false_rejection.n_seeds
 gates.false_rejection.n_before_e3
 probe.metadata_keys
 probe.scaled_estimators
+probe.cv_grid_suffix
+probe.model_suffix
 enums.experiment
 enums.layer_rule
 enums.estimator
@@ -512,6 +515,19 @@ Output, a frozen `Direction`:
 Rules shared by every estimator: activations are cast to `directions.covariance_dtype` (float64) before any arithmetic; class means come from the base class; the input checks reject non-float32 input, labels outside {0, 1}, a missing class, mismatched lengths and non-finite values. `lw` and `oas` fit `LedoitWolf` / `OAS` with `assume_centered=True` on the class-centred residuals and solve with Cholesky; if the factorisation fails, `directions.cholesky_jitter` × trace/D is added to the diagonal once and a warning is logged.
 
 To add an estimator (T08): subclass `DirectionEstimator`, set `name`, implement `_fit(x, labels, item_ids, seed, mu_pos, mu_neg) -> FitParts(beta, lam, ...)`, and call `register_estimator(cls)`.
+
+### Logistic baselines (T08)
+
+Code: `src/probepipe/baselines/`. `import probepipe.baselines` registers `cvlr` and `copylr`. `cvlr` also needs the split manifest's `cv_fold` for the same rows; estimators that need it have `needs_cv_fold = True`:
+
+```python
+import probepipe.baselines
+direction = get_estimator("cvlr", cfg).fit(acts, labels, item_ids, seed, cv_fold=fit_rows["cv_fold"])
+```
+
+`cv_fold` must use exactly the folds 0..4, keep both rows of an item in one fold, and give every fold both classes; otherwise `DirectionError`. Both baselines always set `scale_mean` and `scale_std` (zeros and ones for raw scaling), as the probe validator requires for `probe.scaled_estimators`. `details` holds `scaling`, the fitted `model` and `refit_convergence_warnings`; `cvlr` adds `cv_grid` (columns `lambda`, `C`, `scaling`, `mean_auroc`, `convergence_warnings`, `chosen`; 44 rows), `cv_auroc` and `cv_convergence_warnings`. `write_cv_grid` and `save_model` write `<stem>_cvgrid.parquet` and `<stem>.skops` beside the probe file.
+
+`copylr` reads `lambda` from `directions.copylr.lambda_file` (`results/derived/lambda_copied.json`, written by T17), and refuses the file if its `scaling` is not `raw`. `CopiedLogistic(cfg, lam=...)` overrides the file.
 
 ## 2.4.5 Metrics file
 
