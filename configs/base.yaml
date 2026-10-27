@@ -695,6 +695,10 @@ thresholds:
   - pct
   - platt
   - iso
+  objectives:
+  - target_fpr
+  - balanced
+  gauss_std_ddof: 0
   pipeline_rule: pct
   pipeline_objective: target_fpr
   pipeline_split: thr
@@ -703,6 +707,7 @@ thresholds:
   platt_C: 1000000.0
   platt_probability: 0.5
   iso_out_of_bounds: clip
+  iso_probability: 0.5
   trap_split: fit
 metrics:
   names:

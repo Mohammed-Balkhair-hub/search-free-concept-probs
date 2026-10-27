@@ -255,6 +255,8 @@ directions.oas.assume_centered
 directions.oas.solver
 thresholds.target_fpr
 thresholds.rule_order
+thresholds.objectives
+thresholds.gauss_std_ddof
 thresholds.pipeline_rule
 thresholds.pipeline_objective
 thresholds.pipeline_split
@@ -263,6 +265,7 @@ thresholds.strict_inequality
 thresholds.platt_C
 thresholds.platt_probability
 thresholds.iso_out_of_bounds
+thresholds.iso_probability
 thresholds.trap_split
 metrics.names
 metrics.score_dtype
