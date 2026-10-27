@@ -35,3 +35,18 @@ TinyLlama, fully on the GPU, batch 32, `max_len` 512, float16 storage, rows sort
 | `data/cache/tinyllama/mwe_dev_prompt_only.h5` | 3,200 | 15.4 | 207.8 | 2.61 | 26.88 |
 
 `mwe_dev.h5` is 1.52 GB on disk, in line with the 1.5 GB estimate of the implementation plan (Section 7.4).
+
+## Benchmark machine (2026-10-27)
+
+CPU benchmarks are measured on one machine, TA's laptop, so they stay comparable: Intel Core i5-1155G7 (4 cores, 8 threads, 2.5 GHz), 7.8 GB RAM, Windows 11 Home (build 26300), Python 3.12.10 with the lockfile versions (`env/requirements-local.txt`; no GPU, no torch). It is not the RTX 3060 Ti workstation. A laptop i5 is likely slower than the i7-12th gen the implementation plan's budget assumes (Section 7.4), so its times are likely conservative; this has not been measured.
+
+## Baseline fit time (T08)
+
+The full `cvlr` grid (22 λ × 2 scalings × 5 folds, plus the refit: 221 fits), `n_jobs` 4, on the benchmark machine. `fit_seconds` as the estimator records it.
+
+| Data | D | n | First fit in a process (s) | Every later fit (s) |
+|---|---|---|---|---|
+| random, `tests/test_baselines.py -m gpu` | 1536 | 1,000 | 6.8–8.1 | 3.2–3.6 |
+| TinyLlama development cache, copied layer 13, seed 11, 8 concepts | 2048 | 1,000 | — | 8.8–32.0 (per concept) |
+
+The first fit in a process includes about 4 s of starting the 4 joblib workers; later fits reuse them, so the later-fit column is the one that counts for experiments, which run thousands of fits per process. Real activations converge more slowly than random data, so the TinyLlama row is the better guide to the real cost. The plan's estimate of 0.2–0.5 s per fit with 4 jobs (Section 7.4, at D = 1536, n = 800) gives 11–28 s per grid; on real data at the larger D = 2048 this machine takes 8.8–32.0 s, so it is at the budget, a little over it on the slowest concept. The same input gives a bit-identical β with `n_jobs` 1 or 4; `n_jobs` 1 took 15.2 s against 10.5–14.2 s with 4 jobs on `agreeableness`, because on 4 cores the numerical library already uses most of them.

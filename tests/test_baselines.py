@@ -3,7 +3,8 @@
 Tests (a) to (d) and (f) use synthetic data and run in CI. Test (e) needs the
 TinyLlama development cache and the T04 split file and is skipped where they
 are absent. The full-grid timing at D = 1536, n = 1,000 runs on the
-workstation CPU and is marked `gpu`, like the other timing guards.
+benchmark machine and is marked `gpu`, like the other timing guards, so CI
+skips it; its result is recorded in docs/ENVIRONMENT.md.
 """
 
 from __future__ import annotations

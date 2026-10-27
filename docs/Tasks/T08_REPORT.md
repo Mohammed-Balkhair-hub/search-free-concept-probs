@@ -3,7 +3,7 @@
 **Task:** T08 Logistic baselines, cross-validated and copied constant (owner TA, reviewer MB, weeks 7–8, depends on the T05 interface and the T04 splits)
 **Branch:** `ta/T08-logistic-baselines`, based on `main` at `bbde124` (T06 report)
 **Date:** 2026-10-27
-**Status:** Every step is done, and acceptance tests (a)–(f) pass, (e) on the real TinyLlama development cache. Still open: the workstation fit time for `docs/ENVIRONMENT.md` (Section 6, item 2) and two questions for the reviewer (Section 6, items 1 and 3). The code is commits `d7d3a18` and `8b29d28`; this report is added in a third commit on the same branch.
+**Status:** Done. Every step, acceptance tests (a)–(f) ((e) on the real TinyLlama development cache) and the Done-when fit time, recorded in `docs/ENVIRONMENT.md` from the benchmark machine. Two questions remain for the reviewer (Section 6, items 1 and 3). The code is commits `d7d3a18` and `8b29d28`; this report and the fit time are added in later commits on the same branch.
 
 This report is committed on the branch so reviewers can see how the work was checked.
 
@@ -23,7 +23,7 @@ This report is committed on the branch so reviewers can see how the work was che
 | Step 6: `n_jobs` = 4 across grid points | joblib `Parallel(n_jobs=cfg.n_jobs)` over the 44 grid points |
 | Fixed parameters: grid as Section 3.5; 5 folds; `max_iter` 1000; `tol` 1e-4; tie rule; `n_jobs` 4 | all read from `directions.cvlr`, `splits.n_cv_folds` and `n_jobs` in `configs/base.yaml` |
 | Outputs: `src/probepipe/baselines/`; unit tests; a CV-grid report per fit saved as `probes/<run_id>/<stem>_cvgrid.parquet` | `logistic.py`, `files.py`, `__init__.py`, `tests/test_baselines.py`; `write_cv_grid` writes the 44-row grid |
-| Done when: tests pass; fit time at D = 1536, n = 1,000 for the full grid recorded in `docs/ENVIRONMENT.md` | Tests pass (Section 4). The fit time still has to be measured on the workstation (Section 6, item 2). |
+| Done when: tests pass; fit time at D = 1536, n = 1,000 for the full grid recorded in `docs/ENVIRONMENT.md` | Tests pass (Section 4). Fit time recorded in `docs/ENVIRONMENT.md`, "Baseline fit time (T08)", measured on the benchmark machine (Section 6, item 2). |
 
 ---
 
@@ -38,7 +38,8 @@ This report is committed on the branch so reviewers can see how the work was che
 | `tests/test_directions.py` | one T05 test adjusted (5 lines) | it assumed no baseline was registered (Section 5, item 3) |
 | `configs/base.yaml` | +3 keys: `directions.copylr.lambda_file`, `probe.cv_grid_suffix`, `probe.model_suffix` | constants the baselines need; paths and names may not live in code (Section 0.5) |
 | `docs/SCHEMAS.md` | +3 lines listing those keys, and a "Logistic baselines (T08)" subsection under the estimator interface | `tests/test_config.py` fails if a config key is missing; the interface table says T08 documents its extras |
-| `docs/DECISIONS.md` | new T08 section, 9 entries | choices the plan leaves open (Section 3.5) |
+| `docs/DECISIONS.md` | new T08 section, 10 entries | choices the plan leaves open (Section 3.5) |
+| `docs/ENVIRONMENT.md` | new "Benchmark machine" and "Baseline fit time (T08)" sections | the Done-when fit time |
 | `docs/Tasks/T08_REPORT.md` | new | this report |
 
 No package is added: the baselines use `scikit-learn`, `joblib` (a scikit-learn dependency) and `skops`, all at the lockfile versions. The T05 base class is not changed. Not touched: no other source package, no data, no scripts, no plan text.
@@ -96,7 +97,7 @@ For `probes/<run_id>/<stem>.safetensors`: `write_cv_grid` writes `<stem>_cvgrid.
 
 ### 4.1 Round 1: unit tests (in the repository)
 
-`tests/test_baselines.py` holds 16 tests: 14 run in CI, 1 needs the development cache and 1 is marked `gpu` (workstation timing).
+`tests/test_baselines.py` holds 16 tests: 14 run in CI, 1 needs the development cache and 1 is marked `gpu` (the timing test, kept out of CI).
 
 | Acceptance test | Test | What it checks |
 |---|---|---|
@@ -116,7 +117,8 @@ Other unit tests: the CV grid has 44 rows, one `chosen`, matching the returned �
 | Acceptance (a) on 10 seeds | chosen λ **3e-4** in 9 seeds and **1e-3** in 1 (limit 1e-2); training AUROC **1.0** in all 10 |
 | Acceptance (b) on 10 seeds | chosen λ **≥ 100 in 8 of 10** seeds (seeds 7 and 8 chose 0.03 and 0.3); CV AUROC within 0.5 ± 0.05 in **all 10** (range 0.465–0.518) |
 | Easily separable data (class shift 20 sd) | every grid point scores CV AUROC 1.0, so the tie rule picks λ = 3e4 (Section 5, item 1) |
-| Full grid at D = 1536, n = 1,000 on random data, this machine (not the workstation) | **3.8 s** (`n_jobs` 4) |
+| Full grid at D = 1536, n = 1,000 on random data, the benchmark machine | **3.2–3.6 s** (`n_jobs` 4); **6.8–8.1 s** for the first fit in a process, which also starts the joblib workers |
+| Same real input (`agreeableness`) with `n_jobs` 4 twice and `n_jobs` 1 | **bit-identical** β and CV grid |
 
 ### 4.3 Round 3: real data and the whole repository
 
@@ -156,10 +158,10 @@ The chosen λ sits well inside the grid (0.1 to 100, never at an edge), so the g
 ## 6. Things to know before the PR
 
 1. **Acceptance wording of (a) and (b).** See Section 5, item 1.
-2. **Fit time for `docs/ENVIRONMENT.md` is not recorded yet.** The card asks for the full-grid time at D = 1536, n = 1,000 on the workstation. Run `python -m pytest tests/test_baselines.py -m gpu -s` there. On this machine it was 3.8 s on random data. Real activations converge more slowly: 8.8 to 32.0 s per concept at D = 2048 in Section 4.3. So the random-data number understates the real cost, and the "cheap" comparison should use real-data fit times, which `fit_seconds` records on every run.
+2. **Fit time is measured on the benchmark machine.** TA's laptop (Intel i5-1155G7, 4 cores) is the project's single benchmark machine, so fit times stay comparable; it is likely slower than the i7-12th gen the plan's budget assumes (not measured). `docs/ENVIRONMENT.md` records 3.2–3.6 s per full grid at D = 1536, n = 1,000 on random data (6.8–8.1 s for the first fit in a process). Real activations converge more slowly: 8.8 to 32.0 s per concept at D = 2048 (Section 4.3), against 11–28 s per grid implied by Section 7.4. So the random-data number understates the real cost, and the "cheap" comparison should use real-data fit times, which `fit_seconds` records on every run.
 3. **Scale tensors for raw scaling.** Section 2.4.4 stores `scale_mean`/`scale_std` "only for `cvlr`/`copylr` with z-scoring", but the probe validator requires them for every `probe.scaled_estimators` probe. The baselines always set them, with zeros and ones for raw scaling, so the validator passes and β · x is unchanged. MB to confirm which the plan means.
 4. **For T09.** Import `probepipe.baselines` before `get_estimator("cvlr", ...)`. Pass the fit rows' `cv_fold` to estimators with `needs_cv_fold`. Write `<stem>_cvgrid.parquet` and `<stem>.skops` with `write_cv_grid` and `save_model`. `copylr` needs `lambda_copied.json` from T17 step 1, and is not run on `halud`; that skip is the pipeline's job.
-5. **Local environment.** The old `.venv` (Python 3.14) could not install the lockfile: `numpy==1.26.4` and `tokenizers==0.20.3` have no 3.14 build, and Windows Application Control blocked compiling them. A new `.venv` on Python 3.12.10 (the workstation's version) now holds the lockfile versions; the old one is kept as `.venv-py314`, excluded from git locally. The one failing T02 test needs Windows Developer Mode, which is on at the workstation.
+5. **Local environment.** The old `.venv` (Python 3.14) could not install the lockfile: `numpy==1.26.4` and `tokenizers==0.20.3` have no 3.14 build, and Windows Application Control blocked compiling them. A new `.venv` on Python 3.12.10 (the workstation's version, and the benchmark machine's) now holds the lockfile versions; the old one is kept as `.venv-py314`, excluded from git locally. The one failing T02 test needs Windows Developer Mode, which is on at the workstation.
 6. **Formatting.** `ruff format --check` would rewrap some long lines in the three T08 Python files. CI runs only `ruff check`, which passes.
 
 ---
@@ -168,6 +170,5 @@ The chosen λ sits well inside the grid (0.1 to 100, never at an edge), so the g
 
 1. Push `ta/T08-logistic-baselines` and open a PR into `main`, with MB as reviewer.
 2. Ask MB about Section 6, items 1 and 3.
-3. Measure the full-grid time on the workstation and record it in `docs/ENVIRONMENT.md` (Section 6, item 2).
-4. Tick the 6 acceptance boxes on the task card once item 2 is answered.
-5. When T09 is written, check that it passes `cv_fold` to `cvlr` and writes the CV-grid and skops files.
+3. Tick the 6 acceptance boxes and the Done-when box on the task card.
+4. When T09 is written, check that it passes `cv_fold` to `cvlr` and writes the CV-grid and skops files.
