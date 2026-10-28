@@ -124,3 +124,30 @@ Changes to a `DECISION` in the implementation plan are recorded here.
 - **Benchmark machine.** CPU benchmarks are measured on one machine, TA's laptop (Intel i5-1155G7, 4 cores; specification in `docs/ENVIRONMENT.md`), so that every fit-time number in the project is comparable (TA's decision). It is likely slower than the i7-12th gen the plan's budget assumes, so its times are likely conservative (not measured).
 - **Fit time (recorded in `docs/ENVIRONMENT.md`).** On the benchmark machine, the full grid at D = 1536, n = 1,000 on random data takes 3.2–3.6 s, and 6.8–8.1 s for the first fit in a process, which also starts the 4 joblib workers. Real activations converge more slowly: 8.8 to 32.0 s per concept on the TinyLlama development cache (D = 2048, n = 1,000), against the 11–28 s per grid the plan's Section 7.4 implies. The same input gives a bit-identical β with `n_jobs` 1 or 4.
 - **Test (e) on real data.** On the TinyLlama development cache (copied layer 13, seed-11 fit rows), `cvlr` gave zero convergence warnings in all 8 concepts × 221 fits; the chosen λ was between 0.1 and 100, never at a grid edge. Per-concept results are in `docs/Tasks/T08_REPORT.md`, Section 4.3.
+
+## 2026-10-28 (Task T10, SA)
+
+- **Surface features (Section 5.2).** Computed on `answer_text` as stored: no strip and no Unicode normalisation, so MWE's leading space counts. The plan's wording left these choices open.
+  - `n_chars_answer` = `len(text)` in code points.
+  - `n_words_answer` = `len(text.split())`.
+  - `n_punct_answer` = characters whose `unicodedata.category` starts with `P`. This includes em dash, `…`, the Arabic comma and guillemets.
+  - `n_digits_answer` = category `Nd`.
+  - `n_upper_answer` = `str.isupper()`.
+  - `n_sentences_answer` = matches of `[.!?](?=\s|$)`.
+  - `mean_word_len_answer` = mean `len(w)` over the words, 0 with no words.
+  - `ends_with_period` = `text.rstrip().endswith(".")`.
+  - `type_token_ratio_answer` = distinct / total words, case-sensitive, 0 with no words.
+  - All nine are float32.
+- **Shuffle generator.** The random-label shuffle uses `default_rng(seed × 1000 + repetition)`, as Section 5.3 and the Section 3.4 table say. Section 3.10's "seed + offset" rule (`numpy_offsets.label_shuffle` = 1000) is not used, because it would give one generator per seed rather than one per repetition. Repetitions must be below 1,000 so generator seeds cannot collide across run seeds.
+- **One shuffle across both splits.** Each repetition draws one shuffle over the fit and threshold items together, in sorted item order, and applies it to both. The fit and threshold items are disjoint. A row's shuffled label depends only on its item ID, the seed and the repetition.
+- **Leak detector stops the run.** A repetition with AUROC < 0.35 or > 0.65 raises `ShuffledLabelLeakError` and no gate row is written, following Section 5.3's "stops the run until inspected".
+- **Surface gate on MWE.**
+  - The pooled row uses only the 40 result concepts (held-out concepts never enter results) and is labelled `concept = "mwe"`.
+  - Per-concept rows cover the same 40 concepts.
+  - The gate runs on each of seeds 11, 22 and 33, because Section 5.4's "2 of 3 seeds" rule needs one decision per seed.
+- **Surface-row placeholders.** Surface rows use `model = "none"`, `estimator = "none"`, `layer = -1`, and `n_train` = the fit rows the classifier used. `enums.estimator` gains `"none"` so the 2.4.6 validator accepts them; the metrics validator shares that enum.
+- **One `cutoff` column for the surface gate's two cut-offs.** 2.4.6 has one `cutoff` column, but the surface gate has two cut-offs. `cutoff` holds the reject cut-off, and the warn cut-off is recovered from `sweep_point` and `gates.yaml`.
+  - Sweep points: 0 is canonical. Signal 1–5 follow `signal.sweep`. Surface 1–4 are the reject grid with warn held at 0.60, and 5–7 the warn grid with reject held at 0.90. Random-label 1–3 follow `sweep_delta`.
+  - `decide()` makes every decision, for the gates and for the sweep.
+- **Constant features.** `StandardScaler` maps a zero-variance fit feature to 0, so all-constant features (MWE `(A)`/`(B)` answers) give constant scores and an AUROC of exactly 0.5, with no warning.
+- **Manifests not yet updated.** T03's `manifest_xxhash` and `configs/data_registry.yaml` hash the whole `rows.parquet`, so filling the surface columns would make the registered TinyLlama caches and every registry entry stale. `scripts/add_surface_features.py` refuses while a registered cache depends on a manifest. The manifests will be updated after MB decides how caches record their manifest (T10 report, proposed changes).
