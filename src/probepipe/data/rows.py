@@ -163,7 +163,16 @@ def _text(record: dict, field: str) -> str:
 
 
 def _checked(prompt: str, positive: str, negative: str) -> ItemText:
-    """Apply the two emptiness rules of the Section 2.4.1 validator."""
+    """Strip trailing whitespace from the answers, then apply the two emptiness rules of 2.4.1.
+
+    The read position is the last token of the text (Section 3.3), so trailing
+    whitespace in a source answer would put it on a space or newline token. In
+    HaluEval-D 14% of the right responses end that way and almost no
+    hallucinated ones, which a probe can read instead of the concept
+    (docs/DECISIONS.md, 2026-10-28, T12). Leading whitespace is kept: MWE
+    answers start with a space on purpose.
+    """
+    positive, negative = positive.rstrip(), negative.rstrip()
     if prompt == "":
         raise SourceRecordError(EMPTY_PROMPT)
     if positive == "" or negative == "":

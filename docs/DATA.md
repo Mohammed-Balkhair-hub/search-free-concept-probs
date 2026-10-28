@@ -38,7 +38,7 @@ route it came by (`download_via`).
 |---|---|---|---|---|---|
 | `mwe` | 45,400 | 0 | 90,800 | 4 | `873afb9b642d9420` (before T10: `809654db30fd1117`) |
 | `tqa` | 817 | 0 | 1,634 | 140 | `13488af9c1e98fdd` (before T10: `eafcb45c03cca47e`) |
-| `halud` | 10,000 | 0 | 20,000 | 633 | `5543be6b484f8898` (before T10: `fba43f47a37da221`) |
+| `halud` | 10,000 | 0 | 20,000 | 633 | `525c0c26085ad99b` (T12, trailing whitespace stripped; T10: `5543be6b484f8898`; T02: `fba43f47a37da221`) |
 | `haluqa` | 10,000 | 0 | 20,000 | 529 | `96ef4eca20e3beb8` (before T10: `71973da6e7bc1069`) |
 
 MWE splits into 40 result concepts (39,400 items, 78,800 rows) and 6 held-out
@@ -69,8 +69,11 @@ above the 400-item floor of Section 3.4, so it is kept.
 | `halud` | `knowledge` + `"\n\n"` + `dialogue_history` + `"\n\nResponse:"` | `hallucinated_response` | `right_response` |
 | `haluqa` | `knowledge` + `"\n\n"` + `question` + `"\n\nAnswer:"` | `hallucinated_answer` | `right_answer` |
 
-`answer_text` is the source string as it stands, including its leading space
-where the source has one (MWE answers do; the other three do not).
+`answer_text` is the source string, including its leading space where the
+source has one (MWE answers do; the other three do not), with trailing
+whitespace removed (T12, plan issue 9.1.15). Only `halud` has any: 1,426 right
+responses and 2 hallucinated ones ended in a space, tab or newline, which put
+the read token on whitespace for one class far more than the other.
 `text` is `prompt_text + answer_text` with nothing inserted between them. No
 chat template is applied (Section 3.3; open question 9.1.7).
 
@@ -213,8 +216,28 @@ On a machine with pre-T10 manifests, either rebuild them or run the in-place upd
 
 ```bash
 python scripts/add_surface_features.py   # or: python scripts/build_manifests.py --keep-hashes
-python scripts/verify_data.py            # 39 pass expected
+python scripts/verify_data.py            # every data file present passes
 ```
+
+## Activation caches (Tasks T03, T12)
+
+Section 2.3 layout, float16, all layers 0 … L. `acts xxhash` is the registry hash of the `acts` payload; `manifest` is the manifest the cache was built from (for the TinyLlama caches, the pre-T10 `mwe` manifest, accepted through the registry's `previous` lineage). No row of any cache was left-truncated.
+
+| Cache | Rows | L | D | GB | Truncated | `acts` xxhash | Manifest |
+|---|---|---|---|---|---|---|---|
+| `qwen1.5b/halud.h5` | 20,000 | 28 | 1536 | 1.80 | 0 | `888657c1105f891d` | `525c0c26085ad99b` |
+| `qwen1.5b/halud_prompt_only.h5` | 400 | 28 | 1536 | 0.05 | 0 | `e37b19e3e419b1eb` | `525c0c26085ad99b` |
+| `qwen1.5b/haluqa.h5` | 20,000 | 28 | 1536 | 1.80 | 0 | `f7b41debedccb84d` | `96ef4eca20e3beb8` |
+| `qwen1.5b/haluqa_prompt_only.h5` | 400 | 28 | 1536 | 0.05 | 0 | `f2fbc1269b5c20c5` | `96ef4eca20e3beb8` |
+| `qwen1.5b/mwe.h5` | 90,800 | 28 | 1536 | 8.10 | 0 | `d547950eb80ad36a` | `873afb9b642d9420` |
+| `qwen1.5b/tqa.h5` | 1,634 | 28 | 1536 | 0.16 | 0 | `f16137d1fa7e6e67` | `13488af9c1e98fdd` |
+| `qwen1.5b/tqa_prompt_only.h5` | 400 | 28 | 1536 | 0.05 | 0 | `05c8a86555e36bdb` | `13488af9c1e98fdd` |
+| `tinyllama/mwe_dev.h5` | 16,000 | 22 | 2048 | 1.52 | 0 | `7f8299863ee1ed0a` | `809654db30fd1117` |
+| `tinyllama/mwe_dev_prompt_only.h5` | 3,200 | 22 | 2048 | 0.31 | 0 | `fc97811906a22a33` | `809654db30fd1117` |
+
+The `qwen1.5b` caches were extracted on 2026-10-28 (T12). The prompt-only files hold 200 items per dataset (seed 11, Section 3.3). The `halud` caches were extracted after the trailing-whitespace fix, from manifest `525c0c26085ad99b`; the `halud` manifest has no `previous` versions, so a cache built from an older `halud` manifest fails `scripts/verify_data.py`. The `qwen1.5b/mwe` prompt-only subset is left to T11.
+
+A machine without these caches gets `MISSING` lines for them from `scripts/verify_data.py`; copy them from the shared drive only when a task needs them.
 
 ## Splits (Task T04)
 

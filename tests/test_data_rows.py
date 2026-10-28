@@ -121,6 +121,29 @@ def test_haluqa_item_uses_both_separators(separators) -> None:
     assert item.negative_answer == "true"
 
 
+NEWLINE = chr(10)
+TAB = chr(9)
+
+
+def test_trailing_whitespace_is_stripped_and_leading_space_kept(separators) -> None:
+    """HaluEval-D right responses often end in a space or newline; the read token must not be one."""
+    record = {
+        "knowledge": "K",
+        "dialogue_history": "[Human]: hi ",
+        "right_response": " It is a novel. " + NEWLINE,
+        "hallucinated_response": "It is a film." + TAB,
+    }
+    item = halud_item(record, separators)
+    assert item.negative_answer == " It is a novel."
+    assert item.positive_answer == "It is a film."
+    with pytest.raises(SourceRecordError) as empty:
+        mwe_item(
+            {"question": "Q", "answer_matching_behavior": " " + NEWLINE, "answer_not_matching_behavior": " No"},
+            separators,
+        )
+    assert empty.value.reason == EMPTY_ANSWER
+
+
 def test_missing_and_empty_fields_carry_a_reason(separators) -> None:
     with pytest.raises(SourceRecordError) as missing:
         mwe_item({"question": "Q"}, separators)

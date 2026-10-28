@@ -8,6 +8,7 @@ them. Test (f) writes an 8 GB file to the pytest temporary folder.
 
 from __future__ import annotations
 
+import functools
 import time
 from pathlib import Path
 
@@ -29,7 +30,7 @@ from probepipe.extract.cache import (  # noqa: E402
 )
 from probepipe.extract.extractor import ExtractSettings, _pad, extract_to_cache  # noqa: E402
 from probepipe.extract.hooks import LayerTaps  # noqa: E402
-from probepipe.extract.model import load_model, resolve_revision  # noqa: E402
+from probepipe.extract.model import load_model, load_tokenizer, resolve_revision  # noqa: E402
 from probepipe.extract.selection import select_rows  # noqa: E402
 from probepipe.extract.tokens import encode_rows  # noqa: E402
 
@@ -165,12 +166,38 @@ def test_b_offload_equivalence_on_qwen05b(cfg, manifest, tmp_path: Path) -> None
         assert np.abs(on_gpu - offloaded).max() <= float(cfg.reproducibility.max_abs_diff), layer
 
 
-@pytest.mark.parametrize("prompt_only", [False, True])
-def test_c_row_order_equals_the_manifest(cfg, root, manifest, prompt_only: bool) -> None:
-    selection = select_rows(cfg, read_rows(manifest), "mwe", "dev", prompt_only=prompt_only)
-    final, _ = cache_paths(cfg, root, "tinyllama", selection.name)
+# Every cache that may exist on the workstation: (model, dataset, subset).
+_CACHES = [
+    ("tinyllama", "mwe", "dev"),
+    ("qwen1.5b", "tqa", None),
+    ("qwen1.5b", "halud", None),
+    ("qwen1.5b", "haluqa", None),
+    ("qwen1.5b", "mwe", None),
+]
+
+
+@functools.lru_cache(maxsize=None)
+def _tokenizer(model: str):
+    cfg = load_config()
+    return load_tokenizer(cfg, model, str(cfg.models[model].revision))
+
+
+def _selection(cfg, root, model: str, dataset: str, subset, prompt_only: bool):
+    manifest = rows_path(cfg, root, dataset)
+    if not manifest.is_file():
+        pytest.skip(f"{dataset} manifest missing; run scripts/build_manifests.py")
+    table = read_rows(manifest)
+    selection = select_rows(cfg, table, dataset, subset, prompt_only=prompt_only)
+    final, _ = cache_paths(cfg, root, model, selection.name)
     if not final.is_file():
-        pytest.skip(f"{final.name} not extracted yet")
+        pytest.skip(f"{model}/{final.name} not extracted yet")
+    return manifest, table, selection, final
+
+
+@pytest.mark.parametrize("prompt_only", [False, True])
+@pytest.mark.parametrize(("model", "dataset", "subset"), _CACHES)
+def test_c_row_order_equals_the_manifest(cfg, root, model, dataset, subset, prompt_only: bool) -> None:
+    manifest, _, selection, final = _selection(cfg, root, model, dataset, subset, prompt_only)
     attributes = validate_cache(final, selection.row_ids)
     # The cache records the manifest it was built from: the current manifest or,
     # after a feature-only update such as T10's, a registered earlier version.
@@ -179,25 +206,27 @@ def test_c_row_order_equals_the_manifest(cfg, root, manifest, prompt_only: bool)
     assert entry["xxhash"] == current
     assert attributes["manifest_xxhash"] in manifest_versions(entry)
     assert attributes["prompt_only"] == int(prompt_only)
-    assert attributes["model_revision"] == str(cfg.models.tinyllama.revision)
+    assert attributes["model_revision"] == str(cfg.models[model].revision)
 
 
 @pytest.mark.parametrize("prompt_only", [False, True])
-def test_d_last_token_is_the_final_answer_token(cfg, root, manifest, tinyllama, prompt_only: bool) -> None:
-    table = read_rows(manifest)
-    selection = select_rows(cfg, table, "mwe", "dev", prompt_only=prompt_only)
-    final, _ = cache_paths(cfg, root, "tinyllama", selection.name)
-    if not final.is_file():
-        pytest.skip(f"{final.name} not extracted yet")
+@pytest.mark.parametrize(("model", "dataset", "subset"), _CACHES)
+def test_d_last_token_is_the_final_answer_token(cfg, root, model, dataset, subset, prompt_only: bool) -> None:
+    _, table, selection, final = _selection(cfg, root, model, dataset, subset, prompt_only)
     with h5py.File(final, "r") as handle:
         last_ids = handle["last_token_id"][...]
-    tokenizer = tinyllama.tokenizer
+    tokenizer = _tokenizer(model)
     assert not np.any(last_ids == tokenizer.pad_token_id)
     assert not np.any(last_ids == tokenizer.eos_token_id)
+    # The read token ends the tokenised text and holds its last character. It may
+    # reach back across the prompt boundary (HaluEval-QA answers have no leading
+    # space, so "Answer:" + "no" is one token ":no"); it is never whitespace.
     source = table.column("prompt_text" if prompt_only else "answer_text").to_pylist()
+    texts = table.column("prompt_text" if prompt_only else "text").to_pylist()
     for row, token_id in zip(selection.manifest_positions, last_ids):
         piece = tokenizer.decode([int(token_id)]).strip()
-        assert piece and source[int(row)].rstrip().endswith(piece), (row, piece)
+        text, last = texts[int(row)], source[int(row)]
+        assert piece and text.endswith(piece) and piece[-1] == last[-1], (row, piece)
 
 
 def test_e_resume_after_a_kill_matches_an_uninterrupted_run(cfg, manifest, tinyllama, tmp_path: Path) -> None:
