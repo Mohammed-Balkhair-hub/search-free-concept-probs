@@ -873,6 +873,7 @@ enums:
   - oas
   - cvlr
   - copylr
+  - none
   threshold_rule:
   - gauss
   - pct
