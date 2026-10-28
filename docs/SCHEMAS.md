@@ -317,21 +317,24 @@ extract.revision_ref
 extract.tokenizer_files
 gates.signal.reject_below
 gates.signal.sweep
-gates.surface.pass_below
-gates.surface.warn_below
+gates.surface.warn_at
 gates.surface.reject_at
-gates.surface.logistic_C
+gates.surface.classifier_C
+gates.surface.solver
 gates.surface.max_iter
-gates.surface.n_features
-gates.surface.reject_sweep
-gates.surface.warn_sweep
-gates.random_label.pass_at_or_below
+gates.surface.sweep_reject
+gates.surface.sweep_warn
 gates.random_label.delta
 gates.random_label.repetitions
 gates.random_label.swap_probability
-gates.random_label.leak_high
+gates.random_label.seed_multiplier
 gates.random_label.leak_low
-gates.random_label.delta_sweep
+gates.random_label.leak_high
+gates.random_label.sweep_delta
+gates.placeholders.model
+gates.placeholders.estimator
+gates.placeholders.layer
+gates.placeholders.pooled_mwe_concept
 gates.false_rejection.known_good_concepts
 gates.false_rejection.known_good_repetitions
 gates.false_rejection.known_good_evaluations
@@ -544,6 +547,18 @@ Path: `results/runs/<run_id>/gate.parquet`.
 Columns, in order: `run_id`, `model`, `dataset`, `concept`, `layer` (int16), `estimator`, `n_train` (int32), `seed` (int32), `gate`, `statistic` (float64), `cutoff` (float64), `decision`, `sweep_point` (int8).
 
 `gate` is `signal`, `surface`, or `random_label`. `decision` is `pass`, `warn`, or `reject`. `sweep_point` is non-negative. `validate_gate` checks a file path.
+
+`sweep_point` numbering (Task T10). The grids are those of `configs/gates.yaml`.
+
+| Gate | 0 (canonical) | Sweep points |
+|---|---|---|
+| `signal` | `reject_below` | 1–5 follow `signal.sweep`, in order |
+| `surface` | `warn_at`, `reject_at` | 1–4: reject cut-off from `surface.sweep_reject`, warn held at `warn_at`; 5–7: warn cut-off from `surface.sweep_warn`, reject held at `reject_at` |
+| `random_label` | 0.5 + `delta` | 1–3: 0.5 + each value of `random_label.sweep_delta`, in order |
+
+`cutoff` holds the decisive cut-off of the row: `reject_below` for `signal`, 0.5 + δ for `random_label`, and the reject cut-off for `surface`. A surface row's warn cut-off is not stored. It is recovered from `sweep_point` through `gates.yaml` (`warn_at` for points 0–4, `sweep_warn[k − 5]` for points 5–7).
+
+Surface rows use the placeholders of `gates.placeholders`: `model = "none"`, `estimator = "none"`, `layer = -1`. `n_train` is the number of fit rows the classifier used. The pooled MWE row has `concept = "mwe"`.
 
 ## 2.4.7 Canonical results
 
