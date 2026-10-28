@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from probepipe.config.loader import load_config, repo_root
 from probepipe.config.process import configure_process
 from probepipe.data.manifest import rows_path
-from probepipe.data.registry import entry_for, load_registry, save_registry
+from probepipe.data.registry import entry_for, load_registry, manifest_versions, save_registry
 from probepipe.data.surface_features import update_manifest
 from probepipe.logging.run import start_run
 
@@ -74,7 +74,10 @@ def main() -> None:
                 log.info("surface_features %s caches built from %s: %s", dataset, old_hash, caches)
             relative = path.relative_to(root).as_posix()
             if relative in entries and str(entries[relative]["xxhash"]) != new_hash:
+                old_entry = entries[relative]
+                previous = manifest_versions(old_entry)
                 entries[relative] = entry_for(cfg, root, relative, FILE_KIND)
+                entries[relative]["previous"] = previous
                 refreshed = True
                 log.info("registry %s %s -> %s", relative, old_hash, new_hash)
             print(f"{dataset}: {old_hash} -> {new_hash}")

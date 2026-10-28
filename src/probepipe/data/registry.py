@@ -11,6 +11,12 @@ library versions where that can be avoided:
 - `splits`: T04's table xxhash of a split manifest (independent of Parquet versions);
 - `cache`: xxhash of a cache's `acts` payload (T03), plus a check that the
   cache's `manifest_xxhash` attribute names the registered manifest it was built from.
+
+A `file` entry may list `previous` hashes: earlier versions of that manifest
+whose rows differ only in the surface-feature columns (T10 fills them in
+place). A cache built from such a version is still valid, because its inputs,
+`row_id` order and `text`, are unchanged. A cache whose recorded manifest is
+neither a registered manifest nor one of its `previous` versions fails.
 """
 
 from __future__ import annotations
@@ -31,6 +37,7 @@ _ENTRIES = "entries"
 _KIND = "kind"
 _XXHASH = "xxhash"
 _MANIFEST = "manifest"
+_PREVIOUS = "previous"
 PASS = "PASS"
 FAIL = "FAIL"
 MISSING = "MISSING"
@@ -85,10 +92,20 @@ def content_hash(cfg: DictConfig, path: Path, kind: str) -> str:
     raise RegistryError(f"unknown registry kind {kind}")
 
 
-def entry_for(cfg: DictConfig, root: Path, relative: str, kind: str) -> dict:
-    """A new registry entry for a file as it is on disk now."""
+def manifest_versions(entry: dict) -> list[str]:
+    """A manifest entry's current hash followed by its `previous` hashes."""
+    return [str(entry[_XXHASH]), *(str(value) for value in entry.get(_PREVIOUS) or [])]
+
+
+def entry_for(cfg: DictConfig, root: Path, relative: str, kind: str, old: dict | None = None) -> dict:
+    """A new registry entry for a file as it is on disk now.
+
+    A `file` entry keeps the `previous` list of `old`, the entry it replaces.
+    """
     path = Path(root) / relative
     entry = {_KIND: kind, _XXHASH: content_hash(cfg, path, kind)}
+    if kind == _FILE and old and old.get(_PREVIOUS):
+        entry[_PREVIOUS] = [str(value) for value in old[_PREVIOUS]]
     if kind == _CACHE:
         from probepipe.extract.cache import read_attributes
 
@@ -115,10 +132,31 @@ def check_entry(cfg: DictConfig, root: Path, relative: str, entry: dict) -> Chec
     return Check(relative, kind, PASS, expected, actual)
 
 
+def lineage_problem(entries: dict, entry: dict) -> str:
+    """Why a cache entry's recorded manifest is not a registered manifest version, or ''."""
+    if str(entry.get(_KIND)) != _CACHE:
+        return ""
+    built_from = str(entry[_MANIFEST])
+    for other in entries.values():
+        if str(other.get(_KIND)) == _FILE and built_from in manifest_versions(other):
+            return ""
+    return f"built from manifest {built_from}, which is not a registered manifest version"
+
+
+def _with_lineage(result: Check, entries: dict, entry: dict) -> Check:
+    problem = lineage_problem(entries, entry) if result.status == PASS else ""
+    if problem:
+        return Check(result.path, result.kind, FAIL, result.expected, result.actual, problem)
+    return result
+
+
 def check_all(cfg: DictConfig, root: Path) -> list[Check]:
-    """Check every registered file, in path order."""
+    """Check every registered file, in path order, and each cache's manifest lineage."""
     entries = load_registry(root)
-    return [check_entry(cfg, root, key, entries[key]) for key in sorted(entries)]
+    return [
+        _with_lineage(check_entry(cfg, root, key, entries[key]), entries, entries[key])
+        for key in sorted(entries)
+    ]
 
 
 def require_registered(cfg: DictConfig, root: Path, path: Path) -> None:
@@ -132,7 +170,7 @@ def require_registered(cfg: DictConfig, root: Path, path: Path) -> None:
     entries = load_registry(root)
     if relative not in entries:
         raise RegistryError(f"{relative} is not in {REGISTRY_FILE}; record it with scripts/verify_data.py --record")
-    result = check_entry(cfg, root, relative, entries[relative])
+    result = _with_lineage(check_entry(cfg, root, relative, entries[relative]), entries, entries[relative])
     if result.status != PASS:
         raise RegistryError(
             f"{relative}: {result.status} {result.detail}; expected {result.expected}, found {result.actual or 'nothing'}"

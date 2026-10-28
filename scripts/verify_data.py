@@ -52,7 +52,7 @@ def main() -> None:
     if args.record:
         entries = load_registry(root)
         for relative, kind in discover(cfg, root).items():
-            entries[relative] = entry_for(cfg, root, relative, kind)
+            entries[relative] = entry_for(cfg, root, relative, kind, entries.get(relative))
             print(f"recorded {kind:6} {relative} {entries[relative]['xxhash']}")
         save_registry(root, entries)
         return

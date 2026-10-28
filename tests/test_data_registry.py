@@ -14,7 +14,9 @@ from probepipe.data.registry import (
     RegistryError,
     check_all,
     entry_for,
+    lineage_problem,
     load_registry,
+    manifest_versions,
     require_registered,
     save_registry,
 )
@@ -72,4 +74,27 @@ def test_committed_registry_covers_every_shared_data_file() -> None:
     assert kinds.count("cache") >= 2
     for path, entry in entries.items():
         if entry["kind"] == "cache":
-            assert entry["manifest"] == entries[_ROWS]["xxhash"] or "/mwe" not in path
+            assert entry["manifest"] in manifest_versions(entries[_ROWS]) or "/mwe" not in path
+            assert lineage_problem(entries, entry) == ""
+
+
+def test_record_keeps_previous_manifest_versions(cfg, tmp_path: Path) -> None:
+    root = _root_with_file(tmp_path)
+    old = {**entry_for(cfg, root, _ROWS, "file"), "previous": ["aaaa"]}
+    (root / _ROWS).write_bytes(b"rows with surface features")
+    entry = entry_for(cfg, root, _ROWS, "file", old)
+    assert entry["previous"] == ["aaaa"]
+    assert manifest_versions(entry) == [entry["xxhash"], "aaaa"]
+
+
+def test_cache_lineage_must_reach_a_registered_manifest() -> None:
+    entries = {
+        _ROWS: {"kind": "file", "xxhash": "new", "previous": ["old"]},
+        "data/cache/m/a.h5": {"kind": "cache", "xxhash": "c1", "manifest": "old"},
+        "data/cache/m/b.h5": {"kind": "cache", "xxhash": "c2", "manifest": "new"},
+        "data/cache/m/c.h5": {"kind": "cache", "xxhash": "c3", "manifest": "stranger"},
+    }
+    assert lineage_problem(entries, entries["data/cache/m/a.h5"]) == ""
+    assert lineage_problem(entries, entries["data/cache/m/b.h5"]) == ""
+    assert "stranger" in lineage_problem(entries, entries["data/cache/m/c.h5"])
+    assert lineage_problem(entries, entries[_ROWS]) == ""
