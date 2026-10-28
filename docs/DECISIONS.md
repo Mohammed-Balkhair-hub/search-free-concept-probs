@@ -179,3 +179,23 @@ Changes to a `DECISION` in the implementation plan are recorded here.
 - **Near-tie rule for the swept layer.** `layers.near_tie_margin` = 0.005, from T11's risks: a lower layer within 0.005 of the best mean wins and `near_tie` is recorded. The closed-form variant ties to `layers.tie_favours` (`lw`).
 - **The sweep never reads test.** A plan with the `sweep` layer rule is refused if `test` is among its evaluation splits (T11 (a)).
 - **T03 GPU test (c).** It asserted that a cache's `manifest_xxhash` equals the current manifest's hash, which T10's feature-only update made false for the development caches. It now accepts the current hash or a registered `previous` version, as `scripts/run_s0.py` and the registry do.
+
+## 2026-10-28 (Task T12, MB)
+
+- **Trailing whitespace is stripped from every answer (Section 3.3, plan issue 9.1.15).**
+  - **What was found.** In HaluEval-D (`halud`), 1,426 of 10,000 right responses end in a space, tab or newline, against 2 of 10,000 hallucinated responses. MWE, `tqa` and `haluqa` have none.
+  - **Why it matters.** The read position is the last token (Section 3.3), so those rows were read on a whitespace token. On the first `qwen1.5b/halud` cache (layer 16, seed 11), `mm` scored 99.3% of them below the 2nd percentile of the positives. Removing them lowered test AUROC from 0.832 to 0.804 (`lw`: 0.881 to 0.870). A probe could read the formatting instead of hallucination.
+  - **Why the gate misses it.** The surface gate gives `halud` only `warn` (0.765), because one trailing character barely moves its character counts.
+  - **The fix.** It is the usual cleaning step. `probepipe.data.rows._checked`, which every dataset passes through, applies `rstrip` to both answers before the emptiness rule. Leading whitespace is kept: MWE answers start with a space on purpose. An answer that is only whitespace would now count as empty and drop its item; none does.
+  - **What was rebuilt.** The `halud` manifest, rebuilt from the same raw file: new hash `525c0c26085ad99b`, 20,000 rows, no drops. The surface features of the changed rows are recomputed. All ten `halud` split files are unchanged, because they depend only on items. Both `halud` caches were extracted again from the new manifest.
+  - **Registry.** The `halud` manifest's `previous` list is cleared, so no cache built from an earlier `halud` manifest passes.
+  - **Review.** This changes SA's T02 code, so SA reviews it.
+- **HaluEval-QA's read token can cross the prompt boundary.** `haluqa` answers have no leading space, so `"Answer:" + "no"` tokenises with a single `:no` token (300 rows with Qwen). The read position is still the last token of the text and holds the answer's last character, so nothing changes. GPU test (d) now checks exactly that: the decoded token ends the text and ends with the answer's last character. Before, it required the token to sit wholly inside the answer.
+- **`scripts/run_s0.py` takes `--model`, `--dataset`, `--subset`, `--task-id`, `--owner`.** The defaults are the `s0` block, so the T04 call is unchanged. Without `--subset`, a model and dataset other than the `s0` block's use the dataset's whole prompt-only cache.
+- **`qwen1.5b/mwe` is extracted in T12.** T12's noise-floor acceptance test needs it, and it is the first step of T11. Its prompt-only subset is left to T11.
+- **The different-batch reproducibility limits are widened: cosine ≥ 0.998 (was 0.999) and scaled error ≤ 1.5 SD (was 1.0) (Section 3.10 rule 3).**
+  - **Why.** T05 set the limits on TinyLlama. On `qwen1.5b`, a 64-row re-extraction gave min cosine 0.99893 on `haluqa` and max scaled error 1.042 on `mwe`, and the 12,000-row noise-floor re-extraction gave 0.99871 and 1.22. In every case the worst values are at layer 28, the final-norm output, whose learned weights scale a few dimensions up (dim 113). Layers 1 … 27 stay above cosine 0.9996 and below 0.43 SD.
+  - **New limits.** Set from these Qwen measurements with margin.
+  - **Bugs are still caught.** The check exists to catch a misaligned row or a wrong layer, which gives cosines far below 0.99.
+  - **Unchanged.** The same-batch rule (bit-identical, max abs ≤ 2e-2) still guarantees that a cache is reproduced exactly.
+- **Extraction noise floor on the main model.** Recorded in `docs/ENVIRONMENT.md`. In layers 10 … 20, re-batching moves AUROC by at most about 0.006 for `mm`, 0.011 for `oas` and 0.025 for `lw`.

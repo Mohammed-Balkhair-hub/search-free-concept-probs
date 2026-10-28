@@ -50,3 +50,26 @@ The full `cvlr` grid (22 λ × 2 scalings × 5 folds, plus the refit: 221 fits),
 | TinyLlama development cache, copied layer 13, seed 11, 8 concepts | 2048 | 1,000 | — | 8.8–32.0 (per concept) |
 
 The first fit in a process includes about 4 s of starting the 4 joblib workers; later fits reuse them, so the later-fit column is the one that counts for experiments, which run thousands of fits per process. Real activations converge more slowly than random data, so the TinyLlama row is the better guide to the real cost. The plan's estimate of 0.2–0.5 s per fit with 4 jobs (Section 7.4, at D = 1536, n = 800) gives 11–28 s per grid; on real data at the larger D = 2048 this machine takes 8.8–32.0 s, so it is at the budget, a little over it on the slowest concept. The same input gives a bit-identical β with `n_jobs` 1 or 4; `n_jobs` 1 took 15.2 s against 10.5–14.2 s with 4 jobs on `agreeableness`, because on 4 cores the numerical library already uses most of them.
+
+## Extraction noise floor on the main model (T12, 2026-10-28)
+
+Plan issue 9.1.14. Run `20261028-232931-QC-qwen1.5b-mwe-s11`:
+`python scripts/measure_extraction_noise.py --model qwen1.5b --cache mwe --concepts held_out --batchings 16:1000 --layers 1 … 28`.
+
+The 12,000 rows of the 6 held-out concepts of `qwen1.5b/mwe` were extracted a second time with batch 16 and 1,000-row windows (the cache used batch 32 and 2,048-row windows). `mm`, `lw` and `oas` were fitted on the seed-11 fit split of each copy at every layer 1 … 28 and scored on the thr split.
+
+- **Activations.** 643 of 12,000 rows are bit-identical. Min cosine 0.99871; max error 1.22 standard deviations of the dimension. The worst values are at layer 28, the final norm, whose weights scale a few dimensions up. Layers 1 … 27 stay above cosine 0.9996.
+- **Probe AUROC change |Δ|, per estimator, over 6 concepts:**
+
+| Layers | `mm` max / mean | `lw` max / mean | `oas` max / mean |
+|---|---|---|---|
+| all 1 … 28 | 0.045 / 0.002 | 0.030 / 0.006 | 0.019 / 0.003 |
+| 1 … 9 | 0.045 / 0.004 | 0.030 / 0.008 | 0.019 / 0.004 |
+| 10 … 20 | 0.006 / 0.001 | 0.025 / 0.005 | 0.011 / 0.002 |
+| 21 … 28 | 0.013 / 0.002 | 0.023 / 0.004 | 0.018 / 0.002 |
+| 14 (middle) | 0.004 / 0.002 | 0.015 / 0.007 | 0.007 / 0.002 |
+| 16 (copied) | 0.006 / 0.003 | 0.021 / 0.004 | 0.005 / 0.002 |
+
+- **Over 0.02.** 11 of 168 (layer, concept) pairs for `lw`, 2 for `mm`, 0 for `oas`.
+- **β cosine.** The lowest direction cosine between the two copies is 0.41 for `lw`, 0.77 for `oas` and 0.993 for `mm`.
+- **Reading the numbers.** The largest `mm` change (0.045, layer 3) is at a layer where the probe is weak (AUROC ≈ 0.72) and the scores are nearly tied, so tiny activation changes reorder them; its β barely moves (cosine 0.9998). In the layers results will use (10 … 20), `mm` and `oas` move by about 0.01 at most, while `lw` reaches 0.025, the size of the 0.02 match margin, as on TinyLlama. E1 and E3 report this floor next to every "match" claim.

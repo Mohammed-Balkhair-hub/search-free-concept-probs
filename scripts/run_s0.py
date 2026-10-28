@@ -1,6 +1,7 @@
 """Task T04 entry point: the S0 position check (steps 3 to 5).
 
-    python scripts/run_s0.py
+    python scripts/run_s0.py                                   # TinyLlama development cache (s0 block)
+    python scripts/run_s0.py --model qwen1.5b --dataset tqa --task-id T12 --owner MB   # T12
 
 Structural check: every manifest has identical `prompt_text` within each item.
 Numeric check: on the prompt-only development cache, at the copied layer, `mm`
@@ -13,6 +14,7 @@ Results go to `results/runs/<run_id>/metrics.parquet` with `experiment = S0`.
 
 from __future__ import annotations
 
+import argparse
 import logging
 import math
 import sys
@@ -48,19 +50,37 @@ def structural_check(cfg, root: Path, log: logging.Logger) -> dict[str, int]:
     return checked
 
 
+def parse_args(s0) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--model", default=str(s0.model), help=f"default {s0.model}")
+    parser.add_argument("--dataset", default=None, help=f"default {s0.dataset}")
+    parser.add_argument(
+        "--subset",
+        default=None,
+        help=f"cache subset; default {s0.cache_subset} for the s0 block's model and dataset, else the whole dataset",
+    )
+    parser.add_argument("--task-id", default=str(s0.task_id), help=f"task that runs the check; default {s0.task_id}")
+    parser.add_argument("--owner", default=str(s0.owner), help=f"default {s0.owner}")
+    return parser.parse_args()
+
+
 def main() -> None:
     configure_process()
     root = repo_root()
     base = load_config(root=root)
     s0 = base.s0
-    overrides = {"model": str(s0.model), "dataset": str(s0.dataset), "seed": int(s0.seed)}
-    with start_run(task_id=str(s0.task_id), owner=str(s0.owner), overrides=overrides, root=root) as run:
+    args = parse_args(s0)
+    dataset = args.dataset or str(s0.dataset)
+    default_cache = args.model == str(s0.model) and dataset == str(s0.dataset)
+    subset = args.subset if args.subset is not None else (str(s0.cache_subset) if default_cache else None)
+    overrides = {"model": args.model, "dataset": dataset, "seed": int(s0.seed)}
+    with start_run(task_id=args.task_id, owner=args.owner, overrides=overrides, root=root) as run:
         cfg = load_config(overrides=overrides, root=root)
         log = logging.getLogger(f"probepipe.run.{run.run_id}")
         checked = structural_check(cfg, root, log)
 
-        model, dataset, seed = str(s0.model), str(s0.dataset), int(s0.seed)
-        name = cache_name(cfg, dataset, str(s0.cache_subset), True, None)
+        model, seed = args.model, int(s0.seed)
+        name = cache_name(cfg, dataset, subset, True, None)
         cache, _ = cache_paths(cfg, root, model, name)
         manifest = rows_path(cfg, root, dataset)
         rows = pd.read_parquet(manifest, columns=["row_id", "item_id", "concept", "label"])
@@ -88,7 +108,8 @@ def main() -> None:
 
         split_file = splits_path(cfg, root, dataset, seed)
         results = s0_numeric(cache, rows, read_splits(split_file), layer, cfg)
-        expected = sorted(subset_concepts(cfg, str(s0.cache_subset)))
+        wanted = subset_concepts(cfg, subset)
+        expected = sorted(wanted if wanted is not None else rows["concept"].unique().tolist())
         if [r.concept for r in results] != expected:
             raise SystemExit(f"cache concepts {[r.concept for r in results]} differ from {expected}")
         for r in results:
@@ -117,7 +138,7 @@ def main() -> None:
             for r in results:
                 setting = {
                     "experiment": str(s0.experiment),
-                    "task_id": str(s0.task_id),
+                    "task_id": args.task_id,
                     "run_id": run.run_id,
                     "git_commit": short,
                     "model": model,

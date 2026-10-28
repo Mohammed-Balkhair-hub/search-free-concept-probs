@@ -1,4 +1,32 @@
 entries:
+  data/cache/qwen1.5b/halud.h5:
+    kind: cache
+    xxhash: 888657c1105f891d
+    manifest: 525c0c26085ad99b
+  data/cache/qwen1.5b/halud_prompt_only.h5:
+    kind: cache
+    xxhash: e37b19e3e419b1eb
+    manifest: 525c0c26085ad99b
+  data/cache/qwen1.5b/haluqa.h5:
+    kind: cache
+    xxhash: f7b41debedccb84d
+    manifest: 96ef4eca20e3beb8
+  data/cache/qwen1.5b/haluqa_prompt_only.h5:
+    kind: cache
+    xxhash: f2fbc1269b5c20c5
+    manifest: 96ef4eca20e3beb8
+  data/cache/qwen1.5b/mwe.h5:
+    kind: cache
+    xxhash: d547950eb80ad36a
+    manifest: 873afb9b642d9420
+  data/cache/qwen1.5b/tqa.h5:
+    kind: cache
+    xxhash: f16137d1fa7e6e67
+    manifest: 13488af9c1e98fdd
+  data/cache/qwen1.5b/tqa_prompt_only.h5:
+    kind: cache
+    xxhash: 05c8a86555e36bdb
+    manifest: 13488af9c1e98fdd
   data/cache/tinyllama/mwe_dev.h5:
     kind: cache
     xxhash: 7f8299863ee1ed0a
@@ -9,9 +37,7 @@ entries:
     manifest: 809654db30fd1117
   data/manifests/halud/rows.parquet:
     kind: file
-    xxhash: 5543be6b484f8898
-    previous:
-    - fba43f47a37da221
+    xxhash: 525c0c26085ad99b
   data/manifests/halud/splits_s11.parquet:
     kind: splits
     xxhash: 7763745587541adf

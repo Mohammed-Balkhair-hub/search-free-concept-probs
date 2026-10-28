@@ -755,9 +755,9 @@ layers:
 reproducibility:
   storage_dtype: float16
   read_dtype: float32
-  cosine_min: 0.999
+  cosine_min: 0.998
   max_abs_diff: 0.02
-  scaled_error_max: 1.0
+  scaled_error_max: 1.5
   check_rows: 64
   activation_abs_max: 60000
   canonical_requires_clean_git: true
