@@ -27,6 +27,7 @@ from probepipe.config.loader import load_config, repo_root
 from probepipe.config.process import configure_process
 from probepipe.data.hashes import xxhash_file
 from probepipe.data.manifest import rows_path
+from probepipe.data.registry import RegistryError, require_registered
 from probepipe.extract.cache import cache_paths, validate_cache
 from probepipe.extract.selection import cache_name, subset_concepts
 from probepipe.logging.run import git_commit, start_run
@@ -67,8 +68,18 @@ def main() -> None:
         if int(attributes["prompt_only"]) != int(True):
             raise SystemExit(f"{cache} is not a prompt-only cache")
         manifest_hash = xxhash_file(manifest, int(cfg.hash_chunk_bytes))
-        if str(attributes["manifest_xxhash"]) != manifest_hash:
-            raise SystemExit(f"{cache} was built from another manifest ({attributes['manifest_xxhash']})")
+        built_from = str(attributes["manifest_xxhash"])
+        if built_from != manifest_hash:
+            # An earlier version of the manifest (before T10 filled the surface
+            # columns): accepted only when the cache and the manifest both match
+            # the registry, which records the manifest the cache was built from.
+            # s0_numeric then checks the cache's row_ids against the manifest.
+            try:
+                require_registered(cfg, root, cache)
+                require_registered(cfg, root, manifest)
+            except RegistryError as error:
+                raise SystemExit(f"{cache} was built from manifest {built_from}: {error}") from error
+            log.info("cache built from manifest %s; current manifest %s; both registered", built_from, manifest_hash)
         n_blocks = int(attributes["n_blocks"])
         if n_blocks != int(cfg.models[model].blocks):
             raise SystemExit(f"{cache}: n_blocks {n_blocks} differs from models.yaml")

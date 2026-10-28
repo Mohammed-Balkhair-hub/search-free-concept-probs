@@ -1,18 +1,19 @@
 """Task T10 entry point: fill the nine surface-feature columns of every row manifest.
 
-    python scripts/add_surface_features.py                  # refuses while caches depend on a manifest
+    python scripts/add_surface_features.py
     python scripts/add_surface_features.py --dataset tqa
-    python scripts/add_surface_features.py --allow-stale-caches
 
 Each `data/manifests/<dataset>/rows.parquet` gets its surface columns
 (Section 5.2) and, where empty, `n_chars_prompt`. The new file is validated
-against Section 2.4.1 before it replaces the old one, and a second run gives
-the same bytes. No dataset text is logged.
+against Section 2.4.1 and checked to differ from the old one only in those
+columns before it replaces it; a second run gives the same bytes. No dataset
+text is logged.
 
-T03 records the xxhash of the whole `rows.parquet` in each cache's
-`manifest_xxhash`, and `configs/data_registry.yaml` registers both. Filling the
-columns changes that hash, so the script stops when a registered cache was built
-from the manifest, unless `--allow-stale-caches` is given.
+The manifest's file xxhash changes, so the script refreshes that manifest's
+entry in `configs/data_registry.yaml` (commit it with the change). Caches keep
+their `manifest_xxhash` attribute, which still names the manifest bytes they were
+built from; their `row_id`s and `text` are unchanged, and the registry checks a
+cache against its own recorded manifest, not the current file.
 """
 
 from __future__ import annotations
@@ -26,20 +27,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from probepipe.config.loader import load_config, repo_root
 from probepipe.config.process import configure_process
-from probepipe.data.hashes import xxhash_file
 from probepipe.data.manifest import rows_path
-from probepipe.data.registry import load_registry
+from probepipe.data.registry import entry_for, load_registry, save_registry
 from probepipe.data.surface_features import update_manifest
 from probepipe.logging.run import start_run
 
 TASK_ID = "T10"
 OWNER = "SA"
+FILE_KIND = "file"
 CACHE_KIND = "cache"
 
 
-def dependent_caches(root: Path, manifest_hash: str) -> list[str]:
-    """Registered caches whose `manifest_xxhash` is this manifest's current hash."""
-    entries = load_registry(root)
+def built_from(entries: dict, manifest_hash: str) -> list[str]:
+    """Registered caches whose recorded manifest is `manifest_hash`."""
     return sorted(
         path
         for path, entry in entries.items()
@@ -54,38 +54,33 @@ def main() -> None:
     datasets = [str(name) for name in cfg.data.build_datasets]
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", choices=datasets, action="append", help="repeatable; default all")
-    parser.add_argument(
-        "--allow-stale-caches",
-        action="store_true",
-        help="update a manifest even though registered caches record its old hash",
-    )
     args = parser.parse_args()
     chosen = args.dataset or datasets
-    chunk = int(cfg.hash_chunk_bytes)
-    blocked = {}
     for dataset in chosen:
         path = rows_path(cfg, root, dataset)
         if not path.is_file():
             raise SystemExit(f"{path} is missing; run scripts/build_manifests.py first")
-        caches = dependent_caches(root, xxhash_file(path, chunk))
-        if caches:
-            blocked[dataset] = caches
-    if blocked and not args.allow_stale_caches:
-        lines = [f"  {dataset}: {', '.join(caches)}" for dataset, caches in blocked.items()]
-        raise SystemExit(
-            "these manifests have registered caches built from their current bytes; "
-            "updating them would make the caches' manifest_xxhash stale:\n" + "\n".join(lines)
-        )
     with start_run(task_id=TASK_ID, owner=OWNER, root=root) as run:
         log = logging.getLogger(f"probepipe.run.{run.run_id}")
+        entries = load_registry(root)
+        refreshed = False
         for dataset in chosen:
             path = rows_path(cfg, root, dataset)
             old_hash, new_hash = update_manifest(path, cfg)
             run.record_output(path)
             log.info("surface_features %s old_xxhash %s new_xxhash %s", dataset, old_hash, new_hash)
-            if dataset in blocked:
-                log.warning("surface_features %s stale caches %s", dataset, blocked[dataset])
+            caches = built_from(entries, old_hash)
+            if caches:
+                log.info("surface_features %s caches built from %s: %s", dataset, old_hash, caches)
+            relative = path.relative_to(root).as_posix()
+            if relative in entries and str(entries[relative]["xxhash"]) != new_hash:
+                entries[relative] = entry_for(cfg, root, relative, FILE_KIND)
+                refreshed = True
+                log.info("registry %s %s -> %s", relative, old_hash, new_hash)
             print(f"{dataset}: {old_hash} -> {new_hash}")
+        if refreshed:
+            save_registry(root, entries)
+            print("configs/data_registry.yaml refreshed; commit it with this change")
         print(f"run_id {run.run_id}")
 
 

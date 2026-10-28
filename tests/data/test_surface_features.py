@@ -14,7 +14,12 @@ from omegaconf import OmegaConf
 from probepipe.config.loader import load_config, repo_root
 from probepipe.data.hashes import xxhash_file
 from probepipe.data.manifest import SURFACE_COLUMNS, Row, row_id_parts, to_table, write_rows
-from probepipe.data.surface_features import answer_features, update_manifest, with_surface_features
+from probepipe.data.surface_features import (
+    answer_features,
+    changed_columns,
+    update_manifest,
+    with_surface_features,
+)
 from probepipe.schemas.rows import validate_rows
 
 CFG = load_config()
@@ -88,3 +93,13 @@ def test_manifest_update_rejects_a_changed_prompt_length(tmp_path: Path) -> None
     frame.loc[0, "n_chars_prompt"] = frame.loc[0, "n_chars_prompt"] + 1
     with pytest.raises(ValueError, match="n_chars_prompt"):
         with_surface_features(pa.Table.from_pandas(frame, preserve_index=False))
+
+
+def test_only_surface_columns_may_change(tmp_path: Path) -> None:
+    path = tiny_manifest(tmp_path / "rows.parquet")
+    old = pq.read_table(path)
+    filled = with_surface_features(old)
+    assert changed_columns(old, filled) == []
+    index = filled.column_names.index("text")
+    edited = filled.set_column(index, "text", pa.array(["x"] * filled.num_rows))
+    assert changed_columns(old, edited) == ["text"]

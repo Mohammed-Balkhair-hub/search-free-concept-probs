@@ -86,19 +86,48 @@ def with_surface_features(table: pa.Table) -> pa.Table:
     return pa.table({name: columns[name] for name in target.names}, schema=target)
 
 
+def changed_columns(old: pa.Table, new: pa.Table) -> list[str]:
+    """Columns other than the nine surface features whose values differ.
+
+    `n_chars_prompt` counts as unchanged when it was null before, since filling
+    it is part of the update. An empty list means everything a cache depends on
+    (`row_id` order, `text`) is exactly as before.
+    """
+    changed = []
+    for name in old.column_names:
+        if name in SURFACE_COLUMNS:
+            continue
+        before, after = old.column(name), new.column(name)
+        if name == _PROMPT_LENGTH:
+            present = ~before.is_null().to_numpy(zero_copy_only=False)
+            same = np.array_equal(
+                before.to_numpy(zero_copy_only=False)[present], after.to_numpy(zero_copy_only=False)[present]
+            )
+        else:
+            same = before.equals(after)
+        if not same:
+            changed.append(name)
+    return changed
+
+
 def update_manifest(path: Path, cfg: DictConfig) -> tuple[str, str]:
     """Fill the surface columns of one `rows.parquet` in place; return (old, new) xxhash.
 
     The new file is written next to the old one, validated against Section
-    2.4.1, and only then moved over it, so a failed run leaves the manifest as it was.
+    2.4.1, checked to differ from the old one only in the surface columns, and
+    only then moved over it, so a failed run leaves the manifest as it was.
     """
     path = Path(path)
     chunk = int(cfg.hash_chunk_bytes)
     old_hash = xxhash_file(path, chunk)
     staged = path.with_name(path.name + _STAGED_SUFFIX)
     try:
-        write_rows(with_surface_features(pq.read_table(path)), staged, cfg)
+        old = pq.read_table(path)
+        write_rows(with_surface_features(old), staged, cfg)
         validate_rows(staged)
+        changed = changed_columns(old, pq.read_table(staged))
+        if changed:
+            raise ValueError(f"{path}: the update would change {', '.join(changed)}")
         os.replace(staged, path)
     finally:
         if staged.exists():
