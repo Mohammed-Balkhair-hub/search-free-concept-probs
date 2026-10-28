@@ -1,4 +1,12 @@
 entries:
+  data/cache/qwen0.5b/mwe.h5:
+    kind: cache
+    xxhash: d1817285a9ce45a1
+    manifest: 873afb9b642d9420
+  data/cache/qwen0.5b/mwe_prompt_only.h5:
+    kind: cache
+    xxhash: 251c1f304c078b48
+    manifest: 873afb9b642d9420
   data/cache/qwen1.5b/halud.h5:
     kind: cache
     xxhash: 888657c1105f891d
@@ -18,6 +26,10 @@ entries:
   data/cache/qwen1.5b/mwe.h5:
     kind: cache
     xxhash: d547950eb80ad36a
+    manifest: 873afb9b642d9420
+  data/cache/qwen1.5b/mwe_prompt_only.h5:
+    kind: cache
+    xxhash: d58a3df349362957
     manifest: 873afb9b642d9420
   data/cache/qwen1.5b/tqa.h5:
     kind: cache
