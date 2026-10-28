@@ -150,4 +150,10 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Sweep points: 0 is canonical. Signal 1–5 follow `signal.sweep`. Surface 1–4 are the reject grid with warn held at 0.60, and 5–7 the warn grid with reject held at 0.90. Random-label 1–3 follow `sweep_delta`.
   - `decide()` makes every decision, for the gates and for the sweep.
 - **Constant features.** `StandardScaler` maps a zero-variance fit feature to 0, so all-constant features (MWE `(A)`/`(B)` answers) give constant scores and an AUROC of exactly 0.5, with no warning.
-- **Manifests not yet updated.** T03's `manifest_xxhash` and `configs/data_registry.yaml` hash the whole `rows.parquet`, so filling the surface columns would make the registered TinyLlama caches and every registry entry stale. `scripts/add_surface_features.py` refuses while a registered cache depends on a manifest. The manifests will be updated after MB decides how caches record their manifest (T10 report, proposed changes).
+- **Manifests updated without touching the caches.** T03 records each cache's manifest as the xxhash of the whole `rows.parquet`, so filling the surface columns changes that hash. The caches stay valid, because a cache depends only on `row_id` order and `text`. Three steps:
+  1. `update_manifest` refuses any change outside the nine feature columns (`changed_columns`).
+  2. `configs/data_registry.yaml` lists the pre-T10 hash of each manifest under `previous`. `check_all` and `require_registered` accept a cache whose recorded manifest is the current hash or a `previous` one, and fail any other.
+  3. The T02 build computes the features itself, so a rebuild from `data/raw` gives the registered bytes.
+  - The cache files are not modified: their `manifest_xxhash` still names the bytes they were built from.
+  - `scripts/run_s0.py` (T04) accepts such a cache only when the cache and the manifest both pass the registry, and it still checks `row_id` order.
+  - The alternative of hashing only `row_id` and `text` in T03 would change MB's extractor and every existing cache attribute, so it is left as a proposal (T10 report).

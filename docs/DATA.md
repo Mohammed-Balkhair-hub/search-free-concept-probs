@@ -36,10 +36,10 @@ route it came by (`download_via`).
 
 | Dataset | Items read | Items dropped | Rows written | Longest answer (chars) | Manifest xxhash |
 |---|---|---|---|---|---|
-| `mwe` | 45,400 | 0 | 90,800 | 4 | `809654db30fd1117` |
-| `tqa` | 817 | 0 | 1,634 | 140 | `eafcb45c03cca47e` |
-| `halud` | 10,000 | 0 | 20,000 | 633 | `fba43f47a37da221` |
-| `haluqa` | 10,000 | 0 | 20,000 | 529 | `71973da6e7bc1069` |
+| `mwe` | 45,400 | 0 | 90,800 | 4 | `873afb9b642d9420` (before T10: `809654db30fd1117`) |
+| `tqa` | 817 | 0 | 1,634 | 140 | `13488af9c1e98fdd` (before T10: `eafcb45c03cca47e`) |
+| `halud` | 10,000 | 0 | 20,000 | 633 | `5543be6b484f8898` (before T10: `fba43f47a37da221`) |
+| `haluqa` | 10,000 | 0 | 20,000 | 529 | `96ef4eca20e3beb8` (before T10: `71973da6e7bc1069`) |
 
 MWE splits into 40 result concepts (39,400 items, 78,800 rows) and 6 held-out
 concepts (6,000 items, 12,000 rows).
@@ -200,6 +200,21 @@ compared against the manifests byte for byte by
 `tests/test_data_manifests.py`. Those twenty rows are listed in
 `tests/fixtures/PENDING_HUMAN_CHECK.md` and are still **PENDING HUMAN CHECK**:
 the manual read against the raw records has not been done.
+
+## Surface features (Task T10)
+
+The nine surface-feature columns of Section 2.4.1 are filled from `answer_text`, using the definitions in `src/probepipe/data/surface_features.py` and `docs/DECISIONS.md` (2026-10-28). Since T10, `scripts/build_manifests.py` computes them during the build. `scripts/add_surface_features.py` fills them in place in a manifest built before T10.
+
+Both routes give the same bytes, which are the hashes in the Counts table. The update checks that no other column changes: `row_id` order and `text`, the inputs of every activation cache, are identical before and after.
+
+Caches extracted before T10 keep `manifest_xxhash` = the pre-T10 hash. `configs/data_registry.yaml` lists that hash under the manifest's `previous`, so `scripts/verify_data.py` still passes them.
+
+On a machine with pre-T10 manifests, either rebuild them or run the in-place update:
+
+```bash
+python scripts/add_surface_features.py   # or: python scripts/build_manifests.py --keep-hashes
+python scripts/verify_data.py            # 39 pass expected
+```
 
 ## Splits (Task T04)
 
