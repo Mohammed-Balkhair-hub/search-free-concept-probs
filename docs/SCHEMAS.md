@@ -629,3 +629,34 @@ T09 call sequence, per (concept, estimator, n, seed) setting, as exercised by `t
 5. `write_gate_rows(pd.concat([to_gate_rows(r, **setting) for r in (signal, shuffled)]), path)` (`setting` includes `n_target`), then `write_gate_rows(sweep(canonical, cfg), path)`.
 
 Surface rows are computed once per dataset and seed, not per probe. Placeholders (`gates.placeholders`): `model = "none"`, `estimator = "none"`, `layer = -1`, `n_target = -1`, `n_train` = surface fit rows, pooled MWE `concept = "mwe"`. The `sweep_point` numbering is under 2.4.6 above.
+
+## Pipeline API (T09)
+
+Code: `src/probepipe/pipeline/`; entry point `scripts/run_pipeline.py --plan <name> [--resume <run_id>]`. A plan is `experiment_plans.<name>` in `configs/base.yaml`; `Plan.from_config(cfg, name)` reads it and `plan.settings(cfg, n_blocks, swept_layer)` lists its settings.
+
+```python
+from probepipe.pipeline import Plan, PipelineInputs, run_plan, run_setting, load_probe
+
+plan = Plan.from_config(cfg, "E1")
+inputs = PipelineInputs(cfg, root, plan.model, plan.dataset, plan.cache)   # row order, revision, registry checks
+run_plan(inputs, plan, plan.settings(cfg, inputs.n_blocks, swept_layer), cfg,
+         run_id=run_id, git_commit=commit, root=root)
+```
+
+Plan keys: `experiment` (default: the plan's name), `task_id`, `model`, `dataset`, `cache` (default: the dataset), `concepts` (`dev`, `held_out`, `results`, or a list; default: MWE's 40 result concepts, or the dataset's own name), `n_train` (the n asked for, stored as `n_target`; −1 or absent = all fit rows), `estimators`, `layer_rules`, `seeds`, `eval_splits` (default `thr`, `test`), `thresholds` (a list of `rule/objective/split`; or the single `threshold_rule`, `objective`, `threshold_split` of E1), `shuffle_repetitions`, `copylr_lambda` (development stand-in only), `swept_layer: sweep` (development: run the `sweep` sub-plan on held-out concepts first in the same run).
+
+Rows of one setting (`metric_layout`), for each evaluation split in order:
+
+| Rows | `threshold_*`, `objective` | `label_mode`, `repetition` | Split |
+|---|---|---|---|
+| `auroc`, `lambda_used`, `fit_seconds`, `n_train_rows` | `none` | `real`, −1 | every evaluation split |
+| `selectivity`, `auroc_shuffled`, `surface_auroc` | `none` | `real`, −1 | `thr` only, where the gates run (plans with gates) |
+| `auroc` of each shuffled refit | `none` | `shuffled`, 0 … k−1 | `thr` only (plans with gates) |
+| per threshold spec under `target_fpr`: `recall_at_target`, `achieved_fpr`, `thr_negatives` | the spec | `real`, −1 | every evaluation split |
+| per threshold spec under `balanced`: `balanced_acc`, `thr_negatives` | the spec | `real`, −1 | every evaluation split |
+
+`thr_negatives` counts the negatives of the split θ was set on (the spec's split), whatever the evaluation split. `lambda_used` is NaN for `mm`; `platt` and `iso` under `target_fpr` give NaN metrics. Scores always use the probe file's float32 β, so `load_probe(path).score(x)` reproduces every stored metric. The probe's `theta` is the `target_fpr` vector on `thr`; other thresholds appear only in the metrics.
+
+Gate rows per setting: `signal` and `random_label` at `sweep_point` 0 and their sweep points, keyed by the probe (`GATE_KEY`: two layer rules at the same layer share them). Surface rows: one canonical row per (concept, seed) of the plan, placeholders as above; T16 still builds the full surface table with `surface_gate_rows`.
+
+Restart: a setting is complete when the metrics file holds all its `metric_layout` rows under its `SETTING_KEY`; complete settings are skipped. Rows of incomplete settings are removed from both files before those settings run again. A `ShuffledLabelLeakError` stops the batch.
