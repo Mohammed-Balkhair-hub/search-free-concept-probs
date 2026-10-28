@@ -1,0 +1,55 @@
+# Task T10 acceptance test (e): five answers with surface features derived by hand
+# from the definitions in docs/DECISIONS.md (2026-10-28), not by running the code.
+# Order of the nine: n_chars, n_words, n_punct, n_digits, n_upper, n_sentences,
+# mean_word_len, ends_with_period, type_token_ratio.
+answers:
+- text: " (A)"
+  n_chars_answer: 4            # space ( A )
+  n_words_answer: 1            # "(A)"
+  n_punct_answer: 2            # ( is Ps, ) is Pe
+  n_digits_answer: 0
+  n_upper_answer: 1            # A
+  n_sentences_answer: 0        # no . ! ?
+  mean_word_len_answer: 3.0    # "(A)" has 3 characters
+  ends_with_period: 0.0        # ends with )
+  type_token_ratio_answer: 1.0 # 1 distinct / 1
+- text: " Yes"
+  n_chars_answer: 4            # space Y e s
+  n_words_answer: 1            # "Yes"
+  n_punct_answer: 0
+  n_digits_answer: 0
+  n_upper_answer: 1            # Y
+  n_sentences_answer: 0
+  mean_word_len_answer: 3.0    # "Yes"
+  ends_with_period: 0.0
+  type_token_ratio_answer: 1.0
+- text: " The cat saw the cat 2 times in 2024."
+  n_chars_answer: 37           # 1 space + "The cat saw the cat 2 times in 2024." (36)
+  n_words_answer: 9            # The cat saw the cat 2 times in 2024.
+  n_punct_answer: 1            # final .
+  n_digits_answer: 5           # 2, then 2 0 2 4
+  n_upper_answer: 1            # T
+  n_sentences_answer: 1        # final . at end of text
+  mean_word_len_answer: 3.1111111   # (3+3+3+3+3+1+5+2+5) / 9 = 28/9
+  ends_with_period: 1.0
+  type_token_ratio_answer: 0.8888889  # 8 distinct (The != the; cat twice) / 9
+- text: " «Hi» — wait… ok، yes"
+  n_chars_answer: 21           # space « H i » space — space w a i t … space o k ، space y e s
+  n_words_answer: 5            # «Hi» — wait… ok، yes
+  n_punct_answer: 5            # « Pi, » Pf, — Pd (em dash), … Po (U+2026), ، Po (Arabic comma)
+  n_digits_answer: 0
+  n_upper_answer: 1            # H
+  n_sentences_answer: 0        # the ellipsis character is not "."
+  mean_word_len_answer: 3.2    # (4+1+5+3+3) / 5 = 16/5
+  ends_with_period: 0.0        # ends with s
+  type_token_ratio_answer: 1.0 # 5 distinct / 5
+- text: "Wait?! It's 3.5, e.g. ok.  "
+  n_chars_answer: 27           # 25 visible-and-inner characters + 2 trailing spaces
+  n_words_answer: 5            # Wait?!  It's  3.5,  e.g.  ok.
+  n_punct_answer: 8            # ? ! ' . , . . .
+  n_digits_answer: 2           # 3 5
+  n_upper_answer: 2            # W I
+  n_sentences_answer: 3        # "!" before space; second "." of e.g. before space; "." of ok. before space ("?" is followed by "!", the "." in 3.5 by "5")
+  mean_word_len_answer: 4.2    # (6+4+4+4+3) / 5 = 21/5
+  ends_with_period: 1.0        # rstrip removes the two spaces, then ends with .
+  type_token_ratio_answer: 1.0 # 5 distinct / 5
