@@ -173,6 +173,7 @@ _CACHES = [
     ("qwen1.5b", "halud", None),
     ("qwen1.5b", "haluqa", None),
     ("qwen1.5b", "mwe", None),
+    ("qwen0.5b", "mwe", None),
 ]
 
 

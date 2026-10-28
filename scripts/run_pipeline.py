@@ -69,7 +69,7 @@ def swept_layer(inputs, plan: Plan, cfg, root: Path, run_id: str, commit: str, l
     choice = select_swept_layer(metrics[metrics["experiment"] == sweep.experiment], plan.model, cfg)
     path = write_layer_choice(
         paths.run_dir / str(cfg.pipeline.run_layer_choice_file),
-        {plan.model: choice.to_json(list(sweep.concepts), run_id)},
+        {plan.model: choice.to_json(list(sweep.concepts), run_id, list(sweep.seeds), inputs.n_blocks)},
     )
     log.info(
         "swept layer %s (closed-form variant %s, near tie %s) written to %s",

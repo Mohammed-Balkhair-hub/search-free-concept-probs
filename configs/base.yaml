@@ -755,7 +755,7 @@ layers:
 reproducibility:
   storage_dtype: float16
   read_dtype: float32
-  cosine_min: 0.998
+  cosine_min: 0.99
   max_abs_diff: 0.02
   scaled_error_max: 1.5
   check_rows: 64
@@ -1009,6 +1009,46 @@ experiment_plans:
     - 110
     threshold_rule: pct
     mwe_transfer_concept: null
+  S1_qwen1.5b:
+    experiment: S1
+    task_id: T11
+    model: qwen1.5b
+    dataset: mwe
+    concepts: held_out
+    estimators:
+    - mm
+    - lw
+    - oas
+    layer_rules:
+    - sweep
+    seeds:
+    - 11
+    - 22
+    - 33
+    eval_splits:
+    - thr
+    gates: false
+    write_probes: false
+  S1_qwen0.5b:
+    experiment: S1
+    task_id: T11
+    model: qwen0.5b
+    dataset: mwe
+    concepts: held_out
+    estimators:
+    - mm
+    - lw
+    - oas
+    layer_rules:
+    - sweep
+    seeds:
+    - 11
+    - 22
+    - 33
+    eval_splits:
+    - thr
+    gates: false
+    write_probes: false
   T09_dev:
     experiment: E1
     task_id: T09

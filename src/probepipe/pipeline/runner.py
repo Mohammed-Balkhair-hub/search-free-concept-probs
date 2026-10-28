@@ -53,7 +53,7 @@ from probepipe.metrics import (
 )
 from probepipe.pipeline.inputs import POSITION, PipelineInputs
 from probepipe.pipeline.probe import probe_path, probe_stem, save_probe, score, stored_beta
-from probepipe.pipeline.settings import COPYLR, Plan, PlanError, Setting, ThresholdSpec
+from probepipe.pipeline.settings import COPYLR, S1, Plan, PlanError, Setting, ThresholdSpec
 from probepipe.thresholds import TARGET_FPR, all_thresholds, rule_order
 
 CVLR = "cvlr"
@@ -171,10 +171,17 @@ def gate_refit(direction: Direction, estimator: DirectionEstimator, cfg: DictCon
     return refit
 
 
-def select_parts(inputs: PipelineInputs, setting: Setting, cfg: DictConfig, log: logging.Logger) -> dict[str, _Part]:
+def select_parts(
+    inputs: PipelineInputs,
+    setting: Setting,
+    cfg: DictConfig,
+    log: logging.Logger,
+    with_test: bool = True,
+) -> dict[str, _Part]:
     """The fit, thr and test rows of a setting; fit rows are the first n/2 items by `fit_rank`.
 
     A concept with fewer fit items than n/2 uses all of them (Section 9, issue 9.1.13).
+    With `with_test` false the test rows are not read at all (the layer sweep, T11 (a)).
     """
     names = cfg.splits.names
     table = inputs.concept_rows(setting.concept, setting.seed)
@@ -186,7 +193,9 @@ def select_parts(inputs: PipelineInputs, setting: Setting, cfg: DictConfig, log:
         if available < wanted:
             log.info("concept %s has %s fit items, fewer than n/2 = %s; all are used", setting.concept, available, wanted)
         fit &= table["fit_rank"] < wanted
-    masks = {str(names.fit): fit, str(names.thr): table["split"] == str(names.thr), str(names.test): table["split"] == str(names.test)}
+    masks = {str(names.fit): fit, str(names.thr): table["split"] == str(names.thr)}
+    if with_test:
+        masks[str(names.test)] = table["split"] == str(names.test)
     parts = {}
     for name, mask in masks.items():
         rows = table[mask.to_numpy()]
@@ -235,7 +244,10 @@ def run_setting(
     if real != (setting.repetition == int(pipe.unset_index)):
         raise PlanError("a real-label setting has repetition -1; a shuffled one needs a repetition")
 
-    parts = select_parts(inputs, setting, cfg, log)
+    with_test = str(names.test) in plan.eval_splits
+    if with_test and setting.experiment == S1:
+        raise PlanError("the layer sweep (S1) never reads the test split (T11 (a))")
+    parts = select_parts(inputs, setting, cfg, log, with_test)
     estimator = make_estimator(setting.estimator, plan, cfg)
     if not real:
         if setting.estimator == CVLR:
