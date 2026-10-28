@@ -924,6 +924,7 @@ enums:
   - warn
   - reject
 pipeline:
+  estimator: oas
   unset_index: -1
   real_labels: real
   shuffled_labels: shuffled

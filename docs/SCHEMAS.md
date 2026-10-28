@@ -358,6 +358,7 @@ enums.eval_split
 enums.metric
 enums.gate
 enums.decision
+pipeline.estimator
 pipeline.unset_index
 pipeline.real_labels
 pipeline.shuffled_labels
