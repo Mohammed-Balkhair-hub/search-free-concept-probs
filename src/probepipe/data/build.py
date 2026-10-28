@@ -40,6 +40,7 @@ from probepipe.data.rows import (
     build_item,
 )
 from probepipe.data.sources import read_json_records, read_jsonl, read_parquet_records
+from probepipe.data.surface_features import with_surface_features
 from probepipe.schemas.rows import validate_rows
 
 
@@ -76,7 +77,7 @@ def build_dataset(
     records = _read_records(cfg, dataset, files, report, log)
     rows = build_rows(cfg, dataset, records, counter, report)
     destination = rows_path(cfg, root, dataset)
-    report.manifest_xxhash = write_rows(to_table(rows), destination, cfg)
+    report.manifest_xxhash = write_rows(with_surface_features(to_table(rows)), destination, cfg)
     validate_rows(destination)
     write_build_log(report, build_log_path(cfg, root, dataset))
     log.info(
