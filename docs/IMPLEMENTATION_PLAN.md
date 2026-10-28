@@ -254,7 +254,7 @@ probe-pipeline/
     manifests/<dataset>/splits_s<seed>.parquet (Section 2.4.2)
     cache/<model-short>/<dataset-short>.h5         activations (Section 2.3)
     cache/<model-short>/<dataset-short>_prompt_only.h5   S0 subset
-  probes/<run_id>/<concept>_<estimator>_L<layer>_s<seed>.safetensors   (Section 2.4.4)
+  probes/<run_id>/<concept>_<estimator>_L<layer>_n<n_target>_s<seed>.safetensors   (Section 2.4.4)
   results/
     runs/<run_id>/metrics.parquet            per-run metrics, long format (Section 2.4.5)
     runs/<run_id>/gate.parquet               per-run gate decisions (Section 2.4.6)
@@ -353,15 +353,15 @@ Validation: both rows of an item share `split` and `cv_fold`; per concept the it
 
 The fully merged OmegaConf object as YAML, plus a top-level `_provenance` group: `git_commit`, `git_dirty`, `lockfile_xxhash`, `python_version`, `torch_version`, `cuda_version`, `gpu_name`, `hostname`, `started_utc`.
 
-#### 2.4.4 Probe file `probes/<run_id>/<concept>_<estimator>_L<layer>_s<seed>.safetensors`
+#### 2.4.4 Probe file `probes/<run_id>/<concept>_<estimator>_L<layer>_n<n_target>_s<seed>.safetensors`
 
 | Tensor / metadata | Content |
 |---|---|
 | `beta` | float32 `(D,)`, the direction |
 | `mu_pos`, `mu_neg` | float32 `(D,)`, class means on the fit rows used |
-| `theta` | float32 `(R,)`, one threshold per rule in the fixed rule order of Section 3.6 |
+| `theta` | float32 `(R,)`, one threshold per rule in the fixed rule order of Section 3.6, set on the `thr` split under the `target_fpr` objective (NaN for `platt` and `iso`, Section 3.6); metadata `theta_split` and `theta_objective` name both. Other thresholds (the `balanced` objective, the `fit` trap) are recomputed from β and the cache and appear only in the metrics file |
 | `scale_mean`, `scale_std` | float32 `(D,)`, only for `cvlr`/`copylr` with z-scoring; absent otherwise |
-| metadata (strings) | `model_short`, `model_revision`, `dataset`, `concept`, `layer`, `estimator`, `lambda` (shrinkage or regularisation constant actually used), `n_train_rows`, `seed`, `split_manifest_xxhash`, `rule_order`, `run_id`, `git_commit` |
+| metadata (strings) | `model_short`, `model_revision`, `dataset`, `concept`, `layer`, `estimator`, `lambda` (shrinkage or regularisation constant actually used), `n_train_rows`, `seed`, `split_manifest_xxhash`, `rule_order`, `run_id`, `git_commit`, `n_target` (the n asked for; `n_train_rows` is the rows used), `theta_split`, `theta_objective` |
 
 Baseline sklearn objects (`cvlr`, `copylr`) are additionally saved with skops next to the safetensors file as `<same stem>.skops`, for inspection only; the safetensors `beta` is what the pipeline uses.
 
@@ -381,10 +381,12 @@ Baseline sklearn objects (`cvlr`, `copylr`) are additionally saved with skops ne
 | `estimator` | string | `mm`, `lw`, `oas`, `cvlr`, `copylr` |
 | `lambda` | float64 | constant actually used; NaN for `mm` |
 | `n_train` | int32 | training rows used |
+| `n_target` | int32 | the n the setting asked for; `n_train` ≤ `n_target`, smaller for a concept with fewer fit rows (issue 9.1.13); −1 = all fit rows (no n-sweep: S0, S1) |
 | `threshold_rule` | string | `gauss`, `pct`, `platt`, `iso`, `none` |
 | `threshold_split` | string | `thr`, `fit`, `none` |
 | `objective` | string | `target_fpr`, `balanced`, `none` |
 | `label_mode` | string | `real`, `shuffled` |
+| `repetition` | int8 | shuffled-label repetition 0 … k−1 (Section 5.3); −1 for real labels |
 | `fit_dataset` | string | dataset the probe was fitted on (differs from `dataset` only in E6) |
 | `seed` | int32 | |
 | `eval_split` | string | `thr`, `test` |
@@ -398,7 +400,7 @@ One row per (setting, metric). No wide tables anywhere in `results/`.
 
 | Column | Type | Meaning |
 |---|---|---|
-| `run_id`, `model`, `dataset`, `concept`, `layer`, `estimator`, `n_train`, `seed` | as above | |
+| `run_id`, `model`, `dataset`, `concept`, `layer`, `estimator`, `n_train`, `n_target`, `seed` | as above (surface rows: `n_target` = −1) | |
 | `gate` | string | `signal`, `surface`, `random_label` |
 | `statistic` | float64 | the number the gate looked at (AUROC, surface AUROC, median shuffled AUROC) |
 | `cutoff` | float64 | the cut-off applied |

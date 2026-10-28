@@ -47,6 +47,7 @@ def test_t09_call_sequence(tmp_path: Path) -> None:
         layer=layer,
         estimator=estimator_name,
         n_train=direction.n_train,
+        n_target=direction.n_train,
         seed=seed,
     )
     canonical = pd.concat([to_gate_rows(result, cfg=CFG, **setting) for result in (signal, shuffled)])

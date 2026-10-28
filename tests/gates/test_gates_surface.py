@@ -80,6 +80,7 @@ def test_surface_gate_rows_pool_result_concepts_only() -> None:
     assert held_out not in set(rows["concept"])
     assert (rows["model"] == "none").all() and (rows["estimator"] == "none").all()
     assert (rows["layer"] == -1).all() and (rows["sweep_point"] == 0).all()
+    assert (rows["n_target"] == -1).all()
     pooled = rows[(rows["concept"] == "mwe") & (rows["seed"] == SEED)].iloc[0]
     fit = splits_for("mwe", SEED)
     fit = fit[(fit["split"] == "fit") & fit["concept"].isin(concepts)]

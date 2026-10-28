@@ -17,6 +17,7 @@ from probepipe.schemas.gate import validate_gate
 _DTYPES = {
     "layer": "int16",
     "n_train": "int32",
+    "n_target": "int32",
     "seed": "int32",
     "statistic": "float64",
     "cutoff": "float64",
@@ -39,6 +40,7 @@ def to_gate_rows(
     layer: int,
     estimator: str,
     n_train: int,
+    n_target: int,
     seed: int,
     sweep_point: int = 0,
     cfg: DictConfig | None = None,
@@ -60,6 +62,7 @@ def to_gate_rows(
         "layer": layer,
         "estimator": estimator,
         "n_train": n_train,
+        "n_target": n_target,
         "seed": seed,
         "gate": result.gate,
         "statistic": require_finite(result.statistic, result.gate),

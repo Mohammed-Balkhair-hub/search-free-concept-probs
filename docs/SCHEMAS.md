@@ -334,6 +334,7 @@ gates.random_label.sweep_delta
 gates.placeholders.model
 gates.placeholders.estimator
 gates.placeholders.layer
+gates.placeholders.n_target
 gates.placeholders.pooled_mwe_concept
 gates.false_rejection.known_good_concepts
 gates.false_rejection.known_good_repetitions
@@ -356,6 +357,19 @@ enums.eval_split
 enums.metric
 enums.gate
 enums.decision
+pipeline.unset_index
+pipeline.real_labels
+pipeline.shuffled_labels
+pipeline.results_dir
+pipeline.probes_dir
+pipeline.metrics_file
+pipeline.gate_file
+pipeline.layer_choice_file
+pipeline.run_layer_choice_file
+pipeline.probe_theta_split
+pipeline.probe_theta_objective
+pipeline.threshold_separator
+pipeline.layer_slabs_kept
 experiment_plans.E1.task_id
 experiment_plans.E1.model
 experiment_plans.E1.dataset
@@ -385,6 +399,26 @@ experiment_plans.E6.task_id
 experiment_plans.E6.seeds
 experiment_plans.E6.threshold_rule
 experiment_plans.E6.mwe_transfer_concept
+experiment_plans.T09_dev.experiment
+experiment_plans.T09_dev.task_id
+experiment_plans.T09_dev.model
+experiment_plans.T09_dev.dataset
+experiment_plans.T09_dev.cache
+experiment_plans.T09_dev.concepts
+experiment_plans.T09_dev.n_train
+experiment_plans.T09_dev.estimators
+experiment_plans.T09_dev.layer_rules
+experiment_plans.T09_dev.seeds
+experiment_plans.T09_dev.shuffle_repetitions
+experiment_plans.T09_dev.eval_splits
+experiment_plans.T09_dev.thresholds
+experiment_plans.T09_dev.copylr_lambda
+experiment_plans.T09_dev.swept_layer
+experiment_plans.T09_dev.sweep.experiment
+experiment_plans.T09_dev.sweep.concepts
+experiment_plans.T09_dev.sweep.estimators
+experiment_plans.T09_dev.sweep.seeds
+experiment_plans.T09_dev.sweep.eval_splits
 smoke.gpu_name_substring
 smoke.gpu_memory_gib_min
 smoke.bf16_matrix_n
@@ -470,16 +504,16 @@ The merged config, plus `_provenance`:
 
 ## 2.4.4 Probe file
 
-Path: `probes/<run_id>/<concept>_<estimator>_L<layer>_s<seed>.safetensors`.
+Path: `probes/<run_id>/<concept>_<estimator>_L<layer>_n<n_target>_s<seed>.safetensors`.
 
 | Tensor | Content |
 |---|---|
 | `beta` | float32 vector |
 | `mu_pos`, `mu_neg` | float32 vectors, same shape as `beta` |
-| `theta` | float32 vector, one value per rule in `gauss,pct,platt,iso` |
+| `theta` | float32 vector, one value per rule in `gauss,pct,platt,iso`, set on `theta_split` (`thr`) under `theta_objective` (`target_fpr`); `platt` and `iso` are NaN |
 | `scale_mean`, `scale_std` | float32 vectors, only for `cvlr` and `copylr` |
 
-Metadata strings: `model_short`, `model_revision`, `dataset`, `concept`, `layer`, `estimator`, `lambda`, `n_train_rows`, `seed`, `split_manifest_xxhash`, `rule_order`, `run_id`, `git_commit`. `validate_probe` checks a file path.
+Metadata strings: `model_short`, `model_revision`, `dataset`, `concept`, `layer`, `estimator`, `lambda`, `n_train_rows`, `seed`, `split_manifest_xxhash`, `rule_order`, `run_id`, `git_commit`, `n_target`, `theta_split`, `theta_objective`. `validate_probe` checks a file path.
 
 ## Direction estimator interface (T05)
 
@@ -536,15 +570,15 @@ direction = get_estimator("cvlr", cfg).fit(acts, labels, item_ids, seed, cv_fold
 
 Path: `results/runs/<run_id>/metrics.parquet`.
 
-Columns, in order: `experiment`, `task_id`, `run_id`, `git_commit`, `model`, `dataset`, `concept`, `layer` (int16), `layer_rule`, `estimator`, `lambda` (float64), `n_train` (int32), `threshold_rule`, `threshold_split`, `objective`, `label_mode`, `fit_dataset`, `seed` (int32), `eval_split`, `metric`, `value` (float64), `n_pos_eval` (int32), `n_neg_eval` (int32).
+Columns, in order: `experiment`, `task_id`, `run_id`, `git_commit`, `model`, `dataset`, `concept`, `layer` (int16), `layer_rule`, `estimator`, `lambda` (float64), `n_train` (int32), `n_target` (int32), `threshold_rule`, `threshold_split`, `objective`, `label_mode`, `repetition` (int8), `fit_dataset`, `seed` (int32), `eval_split`, `metric`, `value` (float64), `n_pos_eval` (int32), `n_neg_eval` (int32).
 
-Allowed `metric` names are the `metrics.names` list in `configs/base.yaml`. One row per setting and metric. `validate_metrics` checks a file path.
+Allowed `metric` names are the `metrics.names` list in `configs/base.yaml`. One row per setting and metric. `validate_metrics` checks a file path. It also checks that `n_train` ≤ `n_target` (or `n_target` = −1, all fit rows) and that `repetition` is −1 exactly on `label_mode = real` rows (`pipeline.unset_index`).
 
 ## 2.4.6 Gate file
 
 Path: `results/runs/<run_id>/gate.parquet`.
 
-Columns, in order: `run_id`, `model`, `dataset`, `concept`, `layer` (int16), `estimator`, `n_train` (int32), `seed` (int32), `gate`, `statistic` (float64), `cutoff` (float64), `decision`, `sweep_point` (int8).
+Columns, in order: `run_id`, `model`, `dataset`, `concept`, `layer` (int16), `estimator`, `n_train` (int32), `n_target` (int32), `seed` (int32), `gate`, `statistic` (float64), `cutoff` (float64), `decision`, `sweep_point` (int8).
 
 `gate` is `signal`, `surface`, or `random_label`. `decision` is `pass`, `warn`, or `reject`. `sweep_point` is non-negative. `validate_gate` checks a file path.
 
@@ -558,7 +592,7 @@ Columns, in order: `run_id`, `model`, `dataset`, `concept`, `layer` (int16), `es
 
 `cutoff` holds the decisive cut-off of the row: `reject_below` for `signal`, 0.5 + δ for `random_label`, and the reject cut-off for `surface`. A surface row's warn cut-off is not stored. It is recovered from `sweep_point` through `gates.yaml` (`warn_at` for points 0–4, `sweep_warn[k − 5]` for points 5–7).
 
-Surface rows use the placeholders of `gates.placeholders`: `model = "none"`, `estimator = "none"`, `layer = -1`. `n_train` is the number of fit rows the classifier used. The pooled MWE row has `concept = "mwe"`.
+Surface rows use the placeholders of `gates.placeholders`: `model = "none"`, `estimator = "none"`, `layer = -1`, `n_target = -1`. `n_train` is the number of fit rows the classifier used. The pooled MWE row has `concept = "mwe"`.
 
 ## 2.4.7 Canonical results
 
@@ -590,6 +624,6 @@ T09 call sequence, per (concept, estimator, n, seed) setting, as exercised by `t
 2. `signal = signal_gate(scores_thr, y_thr, cfg, n_fit_rows=direction.n_train)`.
 3. `refit = lambda x, y, items: estimator.fit(x, y, items, seed).beta`. For `cvlr`, bind the real-label λ and scaling instead of re-running CV.
 4. `shuffled = random_label_gate(x_fit, y_fit, items_fit, x_thr, y_thr, items_thr, refit, seed, cfg)`. Then `selectivity(signal.statistic, shuffled.shuffled_aurocs)` and `auroc_shuffled(shuffled.shuffled_aurocs)` come from T07.
-5. `write_gate_rows(pd.concat([to_gate_rows(r, **setting) for r in (signal, shuffled)]), path)`, then `write_gate_rows(sweep(canonical, cfg), path)`.
+5. `write_gate_rows(pd.concat([to_gate_rows(r, **setting) for r in (signal, shuffled)]), path)` (`setting` includes `n_target`), then `write_gate_rows(sweep(canonical, cfg), path)`.
 
-Surface rows are computed once per dataset and seed, not per probe. Placeholders (`gates.placeholders`): `model = "none"`, `estimator = "none"`, `layer = -1`, `n_train` = surface fit rows, pooled MWE `concept = "mwe"`. The `sweep_point` numbering is under 2.4.6 above.
+Surface rows are computed once per dataset and seed, not per probe. Placeholders (`gates.placeholders`): `model = "none"`, `estimator = "none"`, `layer = -1`, `n_target = -1`, `n_train` = surface fit rows, pooled MWE `concept = "mwe"`. The `sweep_point` numbering is under 2.4.6 above.

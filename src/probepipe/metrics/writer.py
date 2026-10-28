@@ -21,6 +21,8 @@ SETTING_COLUMNS = tuple(c for c in _COLUMNS if c not in (_METRIC_COLUMN, _VALUE_
 _DTYPES = {
     "layer": "int16",
     "n_train": "int32",
+    "n_target": "int32",
+    "repetition": "int8",
     "seed": "int32",
     "n_pos_eval": "int32",
     "n_neg_eval": "int32",

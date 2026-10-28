@@ -17,6 +17,7 @@ _COLUMNS = (
     "layer",
     "estimator",
     "n_train",
+    "n_target",
     "seed",
     "gate",
     "statistic",
@@ -34,8 +35,8 @@ def validate_gate(path: Path | str) -> None:
     problems: list[str] = []
     if str(frame["layer"].dtype) != "int16":
         problems.append("layer must be int16")
-    if str(frame["n_train"].dtype) != "int32" or str(frame["seed"].dtype) != "int32":
-        problems.append("n_train and seed must be int32")
+    if any(str(frame[column].dtype) != "int32" for column in ("n_train", "n_target", "seed")):
+        problems.append("n_train, n_target and seed must be int32")
     if str(frame["statistic"].dtype) != "float64" or str(frame["cutoff"].dtype) != "float64":
         problems.append("statistic and cutoff must be float64")
     if str(frame["sweep_point"].dtype) != "int8":

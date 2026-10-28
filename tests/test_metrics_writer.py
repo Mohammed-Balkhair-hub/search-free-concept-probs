@@ -24,10 +24,12 @@ def _setting(**changes) -> dict:
         "estimator": "lw",
         "lambda": 0.25,
         "n_train": 1000,
+        "n_target": 1000,
         "threshold_rule": "pct",
         "threshold_split": "thr",
         "objective": "target_fpr",
         "label_mode": "real",
+        "repetition": -1,
         "fit_dataset": "mwe",
         "seed": 11,
         "eval_split": "test",
@@ -73,6 +75,8 @@ def test_missing_or_extra_setting_column_is_rejected(tmp_path) -> None:
         {"layer": 40000},
         {"seed": "11"},
         {"n_train": float("nan")},
+        {"n_target": 1000.0},
+        {"repetition": 200},
         {"seed": True},
         {"concept": None},
         {"lambda": "0.25"},
@@ -148,3 +152,36 @@ def test_export_csv_uses_six_significant_digits(tmp_path) -> None:
     data = csv_path.read_bytes()
     assert b"\r\n" not in data
     assert b",0.123457," in data
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"n_train": 1001},
+        {"n_target": 0},
+        {"repetition": 0},
+        {"label_mode": "shuffled"},
+    ],
+)
+def test_counts_must_agree_with_n_target_and_label_mode(tmp_path, changes) -> None:
+    """n_train <= n_target (or n_target = -1); repetition is -1 exactly for real labels."""
+    path = tmp_path / "metrics.parquet"
+    writer = MetricsWriter(path)
+    writer.add(_setting(**changes), {"auroc": 0.9})
+    with pytest.raises(SchemaError):
+        writer.close()
+    assert not path.exists()
+
+
+def test_short_concept_rows_at_two_n_values_are_distinct(tmp_path) -> None:
+    """A 468-row concept at n = 500 and n = 1000 trains on the same rows; n_target keeps them apart."""
+    path = tmp_path / "metrics.parquet"
+    with MetricsWriter(path) as writer:
+        for n in (500, 1000):
+            writer.add(_setting(n_train=468, n_target=n), {"auroc": 0.8})
+        writer.add(_setting(n_train=468, n_target=-1), {"auroc": 0.8})
+        for repetition in range(2):
+            writer.add(_setting(label_mode="shuffled", repetition=repetition), {"auroc": 0.5})
+    frame = pd.read_parquet(path)
+    assert sorted(frame["n_target"].tolist()) == [-1, 500, 1000, 1000, 1000]
+    assert str(frame["repetition"].dtype) == "int8"

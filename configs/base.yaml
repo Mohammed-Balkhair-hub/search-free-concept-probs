@@ -827,6 +827,7 @@ gates:
     model: none
     estimator: none
     layer: -1
+    n_target: -1
     pooled_mwe_concept: mwe
   false_rejection:
     known_good_concepts: 10
@@ -850,6 +851,9 @@ probe:
   - rule_order
   - run_id
   - git_commit
+  - n_target
+  - theta_split
+  - theta_objective
   scaled_estimators:
   - cvlr
   - copylr
@@ -918,6 +922,20 @@ enums:
   - pass
   - warn
   - reject
+pipeline:
+  unset_index: -1
+  real_labels: real
+  shuffled_labels: shuffled
+  results_dir: results/runs
+  probes_dir: probes
+  metrics_file: metrics.parquet
+  gate_file: gate.parquet
+  layer_choice_file: results/derived/layer_choice.json
+  run_layer_choice_file: layer_choice.json
+  probe_theta_split: thr
+  probe_theta_objective: target_fpr
+  threshold_separator: /
+  layer_slabs_kept: 2
 experiment_plans:
   E1:
     task_id: T14
@@ -989,6 +1007,55 @@ experiment_plans:
     - 110
     threshold_rule: pct
     mwe_transfer_concept: null
+  T09_dev:
+    experiment: E1
+    task_id: T09
+    model: tinyllama
+    dataset: mwe
+    cache: mwe_dev
+    concepts: dev
+    n_train: 1000
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    - copylr
+    layer_rules:
+    - copied
+    - swept
+    seeds:
+    - 11
+    - 22
+    - 33
+    shuffle_repetitions: 5
+    eval_splits:
+    - thr
+    - test
+    thresholds:
+    - gauss/balanced/thr
+    - pct/balanced/thr
+    - platt/balanced/thr
+    - iso/balanced/thr
+    - gauss/target_fpr/thr
+    - pct/target_fpr/thr
+    - gauss/target_fpr/fit
+    - pct/target_fpr/fit
+    copylr_lambda: 1.0
+    swept_layer: sweep
+    sweep:
+      experiment: S1
+      concepts: held_out
+      estimators:
+      - mm
+      - lw
+      - oas
+      seeds:
+      - 11
+      - 22
+      - 33
+      eval_splits:
+      - thr
 smoke:
   gpu_name_substring: '3060'
   gpu_memory_gib_min: 7.5

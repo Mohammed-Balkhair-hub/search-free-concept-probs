@@ -37,6 +37,7 @@ gates:
     model: none
     estimator: none
     layer: -1
+    n_target: -1
     pooled_mwe_concept: mwe
   false_rejection:
     known_good_concepts: 10

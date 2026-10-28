@@ -123,10 +123,12 @@ def metrics_row() -> pd.DataFrame:
                 "estimator": "mm",
                 "lambda": np.float64("nan"),
                 "n_train": 1000,
+                "n_target": 1000,
                 "threshold_rule": "pct",
                 "threshold_split": "thr",
                 "objective": "target_fpr",
                 "label_mode": "real",
+                "repetition": -1,
                 "fit_dataset": "mwe",
                 "seed": 11,
                 "eval_split": "thr",
@@ -139,6 +141,8 @@ def metrics_row() -> pd.DataFrame:
     )
     frame["layer"] = frame["layer"].astype("int16")
     frame["n_train"] = frame["n_train"].astype("int32")
+    frame["n_target"] = frame["n_target"].astype("int32")
+    frame["repetition"] = frame["repetition"].astype("int8")
     frame["seed"] = frame["seed"].astype("int32")
     frame["n_pos_eval"] = frame["n_pos_eval"].astype("int32")
     frame["n_neg_eval"] = frame["n_neg_eval"].astype("int32")
@@ -158,6 +162,7 @@ def gate_row() -> pd.DataFrame:
                 "layer": 16,
                 "estimator": "mm",
                 "n_train": 1000,
+                "n_target": 1000,
                 "seed": 11,
                 "gate": "signal",
                 "statistic": np.float64(0.7),
@@ -169,6 +174,7 @@ def gate_row() -> pd.DataFrame:
     )
     frame["layer"] = frame["layer"].astype("int16")
     frame["n_train"] = frame["n_train"].astype("int32")
+    frame["n_target"] = frame["n_target"].astype("int32")
     frame["seed"] = frame["seed"].astype("int32")
     frame["statistic"] = frame["statistic"].astype("float64")
     frame["cutoff"] = frame["cutoff"].astype("float64")
@@ -201,6 +207,9 @@ def write_probe(path: Path, include_beta: bool) -> None:
             "rule_order": "gauss,pct,platt,iso",
             "run_id": "fixture",
             "git_commit": "abc",
+            "n_target": "1000",
+            "theta_split": "thr",
+            "theta_objective": "target_fpr",
         },
     )
 

@@ -96,6 +96,7 @@ def canonical_rows() -> pd.DataFrame:
                     layer=-1 if gate == SURFACE else 13,
                     estimator="none" if gate == SURFACE else "mm",
                     n_train=100,
+                    n_target=-1 if gate == SURFACE else 100,
                     seed=11,
                     cfg=CFG,
                 )
@@ -122,6 +123,6 @@ def test_to_gate_rows_recomputes_at_a_sweep_point() -> None:
     result = GateResult(SIGNAL, 0.62, 0.65, "reject", 10, 4)
     row = to_gate_rows(
         result, run_id="r", model="m", dataset="d", concept="c", layer=1, estimator="mm",
-        n_train=10, seed=11, sweep_point=2, cfg=CFG,
+        n_train=10, n_target=10, seed=11, sweep_point=2, cfg=CFG,
     ).iloc[0]
     assert (row["cutoff"], row["decision"]) == (0.6, "pass")

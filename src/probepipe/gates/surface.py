@@ -100,6 +100,7 @@ def surface_gate_rows(
                         layer=int(placeholders.layer),
                         estimator=str(placeholders.estimator),
                         n_train=int(result.n_fit_rows),
+                        n_target=int(placeholders.n_target),
                         seed=seed,
                         cfg=cfg,
                     )
