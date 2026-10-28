@@ -567,3 +567,29 @@ Surface rows use the placeholders of `gates.placeholders`: `model = "none"`, `es
 ## 2.4.8 Derived constants
 
 `results/derived/layer_choice.json` and `results/derived/lambda_copied.json`. Produced by T11 and T17.
+
+## Gates API (T10)
+
+`from probepipe.gates import ...`. Every gate returns a `GateResult(gate, statistic, cutoff, decision, n_fit_rows, n_thr_rows, shuffled_aurocs)`. A non-finite statistic raises `ValueError` and is never written. Gates read only the `fit` and `thr` splits.
+
+| Function | Inputs | Returns |
+|---|---|---|
+| `signal_gate(scores_thr, y_thr, cfg, n_fit_rows=None)` | float64 scores of the thr rows, their real labels | `GateResult` for `signal`: AUROC, reject if < `reject_below` |
+| `random_label_gate(x_fit, y_fit, items_fit, x_thr, y_thr, items_thr, refit, seed, cfg, repetitions=None)` | float32 activations, labels and item IDs of the fit and thr rows; `refit(x, y, item_ids) -> β (D,)` with hyperparameters already bound; `repetitions` defaults to `range(gates.random_label.repetitions)` | `GateResult` for `random_label`: median shuffled AUROC, per-repetition AUROCs in `shuffled_aurocs`; raises `ShuffledLabelLeakError(repetition, auroc)` outside `[leak_low, leak_high]` |
+| `surface_gate(rows, splits, seed, cfg)` | manifest rows (`row_id`, `label`, nine surface columns) and the split manifest of `seed` | `GateResult` for `surface`: thr AUROC of the surface classifier |
+| `surface_gate_rows(rows_by_dataset, splits_for, run_id, cfg)` | `{dataset: rows}`, `splits_for(dataset, seed) -> splits` | canonical gate rows for every dataset, the pooled MWE result concepts and each result concept, per experiment seed |
+| `within_item_shuffle(labels, item_ids, seed, repetition, cfg)` | labels and item IDs (both rows of every item) | new labels; generator `default_rng(seed × seed_multiplier + repetition)`; independent of row order |
+| `decide(gate, statistic, sweep_point, cfg)` | a stored statistic and a sweep point | `(cutoff, decision)`, the single decision rule |
+| `to_gate_rows(result, *, run_id, model, dataset, concept, layer, estimator, n_train, seed, sweep_point=0, cfg=None)` | a `GateResult` and the setting | one-row DataFrame in the 2.4.6 column order and types |
+| `write_gate_rows(frame, path)` | gate rows | appends to `gate.parquet`; validates with `validate_gate` before replacing the file |
+| `sweep(gate_rows, cfg)` | canonical rows (`sweep_point = 0`) | rows for points 1 … k, decisions recomputed by `decide`, nothing refitted |
+
+T09 call sequence, per (concept, estimator, n, seed) setting, as exercised by `tests/gates/test_t09_contract.py`:
+
+1. `direction = get_estimator(name, cfg).fit(x_fit, y_fit, items_fit, seed)`, then `scores_thr = direction.score(x_thr)`.
+2. `signal = signal_gate(scores_thr, y_thr, cfg, n_fit_rows=direction.n_train)`.
+3. `refit = lambda x, y, items: estimator.fit(x, y, items, seed).beta`. For `cvlr`, bind the real-label λ and scaling instead of re-running CV.
+4. `shuffled = random_label_gate(x_fit, y_fit, items_fit, x_thr, y_thr, items_thr, refit, seed, cfg)`. Then `selectivity(signal.statistic, shuffled.shuffled_aurocs)` and `auroc_shuffled(shuffled.shuffled_aurocs)` come from T07.
+5. `write_gate_rows(pd.concat([to_gate_rows(r, **setting) for r in (signal, shuffled)]), path)`, then `write_gate_rows(sweep(canonical, cfg), path)`.
+
+Surface rows are computed once per dataset and seed, not per probe. Placeholders (`gates.placeholders`): `model = "none"`, `estimator = "none"`, `layer = -1`, `n_train` = surface fit rows, pooled MWE `concept = "mwe"`. The `sweep_point` numbering is under 2.4.6 above.
