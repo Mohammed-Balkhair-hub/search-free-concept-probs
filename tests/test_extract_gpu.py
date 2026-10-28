@@ -20,6 +20,7 @@ torch = pytest.importorskip("torch")
 from probepipe.config.loader import load_config, repo_root  # noqa: E402
 from probepipe.data.hashes import xxhash_file  # noqa: E402
 from probepipe.data.manifest import read_rows, rows_path  # noqa: E402
+from probepipe.data.registry import load_registry, manifest_versions  # noqa: E402
 from probepipe.extract.cache import (  # noqa: E402
     acts_xxhash,
     cache_paths,
@@ -171,7 +172,12 @@ def test_c_row_order_equals_the_manifest(cfg, root, manifest, prompt_only: bool)
     if not final.is_file():
         pytest.skip(f"{final.name} not extracted yet")
     attributes = validate_cache(final, selection.row_ids)
-    assert attributes["manifest_xxhash"] == xxhash_file(manifest, int(cfg.hash_chunk_bytes))
+    # The cache records the manifest it was built from: the current manifest or,
+    # after a feature-only update such as T10's, a registered earlier version.
+    current = xxhash_file(manifest, int(cfg.hash_chunk_bytes))
+    entry = load_registry(root)[manifest.relative_to(root).as_posix()]
+    assert entry["xxhash"] == current
+    assert attributes["manifest_xxhash"] in manifest_versions(entry)
     assert attributes["prompt_only"] == int(prompt_only)
     assert attributes["model_revision"] == str(cfg.models.tinyllama.revision)
 

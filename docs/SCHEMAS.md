@@ -289,6 +289,7 @@ layers.choice_estimators
 layers.tie_favours
 layers.copied_layer_fraction
 layers.middle_layer_rule
+layers.near_tie_margin
 layers.selection_split
 reproducibility.storage_dtype
 reproducibility.read_dtype
@@ -369,6 +370,7 @@ pipeline.run_layer_choice_file
 pipeline.probe_theta_split
 pipeline.probe_theta_objective
 pipeline.threshold_separator
+pipeline.all_rows_tag
 pipeline.layer_slabs_kept
 experiment_plans.E1.task_id
 experiment_plans.E1.model

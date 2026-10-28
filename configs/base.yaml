@@ -750,6 +750,7 @@ layers:
   tie_favours: lw
   copied_layer_fraction: 0.57
   middle_layer_rule: round_half
+  near_tie_margin: 0.005
   selection_split: thr
 reproducibility:
   storage_dtype: float16
@@ -935,6 +936,7 @@ pipeline:
   probe_theta_split: thr
   probe_theta_objective: target_fpr
   threshold_separator: /
+  all_rows_tag: all
   layer_slabs_kept: 2
 experiment_plans:
   E1:
