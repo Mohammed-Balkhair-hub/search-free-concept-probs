@@ -71,17 +71,20 @@ class LayerChoice:
     near_tie: bool
     table: pd.DataFrame
 
-    def to_json(self, held_out: list[str], run_id: str) -> dict:
-        """The `layer_choice.json` entry of Section 2.4.8."""
+    def to_json(self, held_out: list[str], run_id: str, seeds: list[int], n_blocks: int) -> dict:
+        """The `layer_choice.json` entry of Section 2.4.8 (validated by `validate_layer_choice`)."""
         means = {
             str(int(layer)): {str(name): float(value) for name, value in row.items()}
             for layer, row in self.table.iterrows()
         }
         return {
             "layer": self.layer,
+            "n_blocks": int(n_blocks),
+            "relative_depth": self.layer / int(n_blocks),
             "closed_form_variant": self.closed_form_variant,
             "near_tie": self.near_tie,
-            "held_out_concepts": held_out,
+            "held_out_concepts": list(held_out),
+            "seeds": [int(seed) for seed in seeds],
             "mean_auroc_by_layer": means,
             "run_id": run_id,
         }
@@ -99,6 +102,9 @@ def select_swept_layer(metrics: pd.DataFrame, model: str, cfg: DictConfig) -> La
         raise LayerError("the layer sweep must be evaluated on the threshold split only")
     if rows.empty:
         raise LayerError(f"no layer-sweep AUROC rows for {model}")
+    counts = rows.groupby(["layer", "estimator"]).size()
+    if counts.nunique() != 1:
+        raise LayerError(f"the sweep of {model} is incomplete: cells hold {sorted(set(counts.tolist()))} rows")
     table = rows.pivot_table(index="layer", columns="estimator", values="value", aggfunc="mean").sort_index()
     choice = [str(name) for name in cfg.layers.choice_estimators]
     missing = [name for name in choice if name not in table.columns]
@@ -118,11 +124,19 @@ def select_swept_layer(metrics: pd.DataFrame, model: str, cfg: DictConfig) -> La
     return LayerChoice(model=model, layer=layer, closed_form_variant=variant, near_tie=near_tie, table=table)
 
 
-def write_layer_choice(path: Path, choices: dict[str, dict]) -> Path:
-    """Write `{model: entry}` as JSON (UTF-8, LF, sorted keys)."""
+def write_layer_choice(path: Path, choices: dict[str, dict], merge: bool = False) -> Path:
+    """Write `{model: entry}` as JSON (UTF-8, LF, sorted keys).
+
+    With `merge`, entries of other models already in the file are kept (T20 adds
+    `qwen7b` and `llama8b` to T11's file).
+    """
     path = Path(path)
+    record = {}
+    if merge and path.is_file():
+        record = json.loads(path.read_text(encoding="utf-8"))
+    record.update(choices)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes((json.dumps(choices, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    path.write_bytes((json.dumps(record, indent=2, sort_keys=True) + "\n").encode("utf-8"))
     return path
 
 

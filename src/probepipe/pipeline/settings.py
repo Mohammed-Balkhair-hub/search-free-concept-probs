@@ -36,6 +36,8 @@ SETTING_KEY = (
 GATE_KEY = ("model", "dataset", "concept", "layer", "estimator", "n_target", "seed")
 
 COPYLR = "copylr"
+# The experiment of the layer sweep: selection only, so it never evaluates on test (T11 (a)).
+S1 = "S1"
 _HELD_OUT = "held_out"
 _RESULTS = "results"
 _DEV = "dev"
@@ -162,6 +164,8 @@ class Plan:
             repetitions=int(spec.get("shuffle_repetitions", cfg.gates.random_label.repetitions)),
             copylr_lambda=None if lam is None else float(lam),
             swept_layer=str(spec.get("swept_layer", "")),
+            gates=bool(spec.get("gates", True)),
+            write_probes=bool(spec.get("write_probes", True)),
         )
         if "sweep" in spec:
             plan = replace(plan, sweep=sweep_plan(cfg, plan, spec.sweep))
@@ -182,7 +186,7 @@ class Plan:
         names = cfg.splits.names
         if not self.eval_splits or not set(self.eval_splits) <= {str(names.thr), str(names.test)}:
             raise PlanError(f"evaluation splits must be thr and/or test, got {self.eval_splits}")
-        if SWEEP in self.layer_rules and str(names.test) in self.eval_splits:
+        if (SWEEP in self.layer_rules or self.experiment == S1) and str(names.test) in self.eval_splits:
             raise PlanError("the layer sweep never reads the test split (Section 3.9, T11 (a))")
         unset = int(cfg.pipeline.unset_index)
         if self.n_target != unset and (self.n_target <= 0 or self.n_target % 2):

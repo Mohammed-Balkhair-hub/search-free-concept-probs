@@ -199,3 +199,21 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - **Bugs are still caught.** The check exists to catch a misaligned row or a wrong layer, which gives cosines far below 0.99.
   - **Unchanged.** The same-batch rule (bit-identical, max abs ≤ 2e-2) still guarantees that a cache is reproduced exactly.
 - **Extraction noise floor on the main model.** Recorded in `docs/ENVIRONMENT.md`. In layers 10 … 20, re-batching moves AUROC by at most about 0.006 for `mm`, 0.011 for `oas` and 0.025 for `lw`.
+
+## 2026-10-29 (Task T11, MB)
+
+- **The swept layers and the closed-form variant (Section 3.9).** These are in `results/derived/layer_choice.json`, from runs `20261029-011957-T11-qwen1.5b-mwe-s11` and `20261029-013158-T11-qwen0.5b-mwe-s11`: 6 held-out concepts × 3 seeds, `mm`/`lw`/`oas`, every layer, AUROC on `thr` only.
+  - `qwen1.5b`: layer **18** of 28 (relative depth 0.64). The copied layer is 16.
+  - `qwen0.5b`: layer **16** of 24 (0.67). The copied layer is 14.
+  - Both are near ties (plan issue 9.1.16). The curves are flat over the upper layers, and the rule takes the lowest layer within 0.005 of the best.
+  - **Closed-form variant: `oas`.** It beats `lw` at every layer on both models: by 0.015 at layer 18 on `qwen1.5b`, and by 0.009 at layer 16 on `qwen0.5b`. `pipeline.estimator: oas` is set in `base.yaml` by its own one-line commit, for TA and SA to review.
+- **S1 plans.** `experiment_plans.S1_qwen1.5b` and `S1_qwen0.5b` set `gates: false` and `write_probes: false`, two plan keys that `Plan.from_config` now reads; their defaults are true. A plan with `experiment = S1` is refused if it evaluates on `test`, and the runner refuses such a setting too. For any plan that does not evaluate on `test`, the runner no longer reads the test rows (T11 (a)).
+- **`layer_choice.json` schema.** Each entry adds `n_blocks`, `relative_depth` (for E5) and `seeds` to Section 2.4.8's fields, and its per-layer table includes `choice_mean`. It is validated by `probepipe.schemas.validate_layer_choice`. `select_swept_layer` refuses an incomplete sweep, one whose (layer, estimator) cells hold unequal row counts. `write_layer_choice(..., merge=True)` keeps the other models' entries, so T20 can add its models.
+- **The different-batch cosine minimum is lowered to 0.99 (was 0.998); the scaled-error rule (≤ 1.5 SD) is unchanged and is the deciding check (Section 3.10 rule 3).**
+  - **What failed.** `qwen0.5b/mwe` gave min cosine 0.99717 on the 64-row check. A per-layer diagnosis on 256 rows shows the cosine falling steadily through the upper layers: 0.9998 at layer 10, 0.9970 at layer 20, 0.9937 at layer 24 (the final norm). The scaled error stays at most 1.18 SD. This is bf16 batching noise in a narrow model (D = 896), not a defect of the final layer alone, as it was on `qwen1.5b`.
+  - **Cosine cannot detect a misaligned row.** Comparing rows of the same cache with their neighbour, cosine reaches 0.9997 between two different rows (the answer pair of one item) on both Qwen models, because shared outlier dimensions dominate it. The T12 entry's statement that "a misaligned row gives cosines far below 0.99" is therefore wrong for many rows.
+  - **Scaled error can.** For every sampled row, its maximum scaled error against a different row exceeds 3.0 SD (3.00 on `qwen0.5b`, 3.16 on `qwen1.5b`). Batching noise reaches at most 1.22. The 1.5 limit sits between the two.
+  - **Cosine stays as a coarse check.** The new minimum of 0.99 is below the noise floor measured on both models.
+  - **Result.** All `mwe` caches now pass. `qwen0.5b/mwe` 0.99717 / 0.97; `qwen0.5b/mwe_prompt_only` 0.99785 / 0.99; `qwen1.5b/mwe_prompt_only` 0.99965 / 1.15; `qwen1.5b/mwe` 0.99954 / 1.04.
+  - **For T18.** T18 measures the same on `qwen7b` and `llama8b` before trusting the limit.
+- **`mwe` prompt-only caches.** For both models: 200 items per concept, all 46 concepts (18,400 rows). S0 gives 0.500000 on all 46 concepts for both (runs `20261029-013124-T11-qwen1.5b-mwe-s11` and `20261029-013133-T11-qwen0.5b-mwe-s11`).

@@ -358,6 +358,7 @@ enums.eval_split
 enums.metric
 enums.gate
 enums.decision
+pipeline.estimator
 pipeline.unset_index
 pipeline.real_labels
 pipeline.shuffled_labels
@@ -401,6 +402,28 @@ experiment_plans.E6.task_id
 experiment_plans.E6.seeds
 experiment_plans.E6.threshold_rule
 experiment_plans.E6.mwe_transfer_concept
+experiment_plans.S1_qwen1.5b.experiment
+experiment_plans.S1_qwen1.5b.task_id
+experiment_plans.S1_qwen1.5b.model
+experiment_plans.S1_qwen1.5b.dataset
+experiment_plans.S1_qwen1.5b.concepts
+experiment_plans.S1_qwen1.5b.estimators
+experiment_plans.S1_qwen1.5b.layer_rules
+experiment_plans.S1_qwen1.5b.seeds
+experiment_plans.S1_qwen1.5b.eval_splits
+experiment_plans.S1_qwen1.5b.gates
+experiment_plans.S1_qwen1.5b.write_probes
+experiment_plans.S1_qwen0.5b.experiment
+experiment_plans.S1_qwen0.5b.task_id
+experiment_plans.S1_qwen0.5b.model
+experiment_plans.S1_qwen0.5b.dataset
+experiment_plans.S1_qwen0.5b.concepts
+experiment_plans.S1_qwen0.5b.estimators
+experiment_plans.S1_qwen0.5b.layer_rules
+experiment_plans.S1_qwen0.5b.seeds
+experiment_plans.S1_qwen0.5b.eval_splits
+experiment_plans.S1_qwen0.5b.gates
+experiment_plans.S1_qwen0.5b.write_probes
 experiment_plans.T09_dev.experiment
 experiment_plans.T09_dev.task_id
 experiment_plans.T09_dev.model
@@ -603,6 +626,22 @@ Surface rows use the placeholders of `gates.placeholders`: `model = "none"`, `es
 ## 2.4.8 Derived constants
 
 `results/derived/layer_choice.json` and `results/derived/lambda_copied.json`. Produced by T11 and T17.
+
+`layer_choice.json` (T11, extended by T20) maps each model short name to one entry. It is written by `scripts/choose_layer.py` and validated by `probepipe.schemas.validate_layer_choice`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `layer` | int | the swept layer, in 1 … L (`layers.selection_excludes_embedding`) |
+| `n_blocks` | int | L, equal to `models.<model>.blocks` |
+| `relative_depth` | float | `layer / n_blocks` (E5) |
+| `closed_form_variant` | string | `lw` or `oas`: the better `layers.choice_estimators` mean at `layer`, ties to `layers.tie_favours` |
+| `near_tie` | bool | a higher layer was within `layers.near_tie_margin` of the best mean, and the lower one was taken |
+| `held_out_concepts` | list of strings | exactly the `held_out` concepts of `concepts.yaml` |
+| `seeds` | list of ints | the seeds averaged over |
+| `mean_auroc_by_layer` | object | for every layer 1 … L, `{mm, lw, oas, choice_mean}`: mean thr AUROC over concepts and seeds; `choice_mean` is the mean of `lw` and `oas`, the value Section 3.9 maximises |
+| `run_id` | string | the S1 run whose metrics produced the entry |
+
+`scripts/check_layer_choice.py` re-derives every entry from its run's metrics with separate code (T11 acceptance test (d)).
 
 ## Gates API (T10)
 

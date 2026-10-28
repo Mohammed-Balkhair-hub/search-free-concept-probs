@@ -219,23 +219,26 @@ python scripts/add_surface_features.py   # or: python scripts/build_manifests.py
 python scripts/verify_data.py            # every data file present passes
 ```
 
-## Activation caches (Tasks T03, T12)
+## Activation caches (Tasks T03, T11, T12)
 
 Section 2.3 layout, float16, all layers 0 … L. `acts xxhash` is the registry hash of the `acts` payload; `manifest` is the manifest the cache was built from (for the TinyLlama caches, the pre-T10 `mwe` manifest, accepted through the registry's `previous` lineage). No row of any cache was left-truncated.
 
 | Cache | Rows | L | D | GB | Truncated | `acts` xxhash | Manifest |
 |---|---|---|---|---|---|---|---|
+| `qwen0.5b/mwe.h5` | 90,800 | 24 | 896 | 4.08 | 0 | `d1817285a9ce45a1` | `873afb9b642d9420` |
+| `qwen0.5b/mwe_prompt_only.h5` | 18,400 | 24 | 896 | 0.83 | 0 | `251c1f304c078b48` | `873afb9b642d9420` |
 | `qwen1.5b/halud.h5` | 20,000 | 28 | 1536 | 1.80 | 0 | `888657c1105f891d` | `525c0c26085ad99b` |
 | `qwen1.5b/halud_prompt_only.h5` | 400 | 28 | 1536 | 0.05 | 0 | `e37b19e3e419b1eb` | `525c0c26085ad99b` |
 | `qwen1.5b/haluqa.h5` | 20,000 | 28 | 1536 | 1.80 | 0 | `f7b41debedccb84d` | `96ef4eca20e3beb8` |
 | `qwen1.5b/haluqa_prompt_only.h5` | 400 | 28 | 1536 | 0.05 | 0 | `f2fbc1269b5c20c5` | `96ef4eca20e3beb8` |
 | `qwen1.5b/mwe.h5` | 90,800 | 28 | 1536 | 8.10 | 0 | `d547950eb80ad36a` | `873afb9b642d9420` |
+| `qwen1.5b/mwe_prompt_only.h5` | 18,400 | 28 | 1536 | 1.64 | 0 | `d58a3df349362957` | `873afb9b642d9420` |
 | `qwen1.5b/tqa.h5` | 1,634 | 28 | 1536 | 0.16 | 0 | `f16137d1fa7e6e67` | `13488af9c1e98fdd` |
 | `qwen1.5b/tqa_prompt_only.h5` | 400 | 28 | 1536 | 0.05 | 0 | `05c8a86555e36bdb` | `13488af9c1e98fdd` |
 | `tinyllama/mwe_dev.h5` | 16,000 | 22 | 2048 | 1.52 | 0 | `7f8299863ee1ed0a` | `809654db30fd1117` |
 | `tinyllama/mwe_dev_prompt_only.h5` | 3,200 | 22 | 2048 | 0.31 | 0 | `fc97811906a22a33` | `809654db30fd1117` |
 
-The `qwen1.5b` caches were extracted on 2026-10-28 (T12). The prompt-only files hold 200 items per dataset (seed 11, Section 3.3). The `halud` caches were extracted after the trailing-whitespace fix, from manifest `525c0c26085ad99b`; the `halud` manifest has no `previous` versions, so a cache built from an older `halud` manifest fails `scripts/verify_data.py`. The `qwen1.5b/mwe` prompt-only subset is left to T11.
+The `qwen1.5b` caches were extracted on 2026-10-28 (T12). The prompt-only files hold 200 items per dataset (seed 11, Section 3.3). The `halud` caches were extracted after the trailing-whitespace fix, from manifest `525c0c26085ad99b`; the `halud` manifest has no `previous` versions, so a cache built from an older `halud` manifest fails `scripts/verify_data.py`. The `mwe` caches of `qwen0.5b` and the two `mwe` prompt-only files were extracted on 2026-10-29 (T11). An `mwe` prompt-only file holds 200 items per concept, all 46 concepts.
 
 A machine without these caches gets `MISSING` lines for them from `scripts/verify_data.py`; copy them from the shared drive only when a task needs them.
 
