@@ -298,7 +298,7 @@ def cmd_build(root: Path, cfg, study_run: str, dataset_runs: list[str]) -> None:
 def write_tables(path, run_id, study_run, dataset_runs, table, counts, rates, study, problems, checked, reproduced,
                  swept, copied, excluded, cfg) -> None:
     surface = table[(table["gate"] == SURFACE)]
-    datasets = surface[surface["dataset"] == surface["concept"]]
+    datasets = surface[(surface["dataset"] == surface["concept"]) & (surface["dataset"] != MWE)]
     pooled = surface[(surface["dataset"] == MWE) & (surface["concept"] == MWE)]
     concept_surface = surface[(surface["dataset"] == MWE) & (surface["concept"] != MWE)]
     flagged = table[table["decision"].isin([REJECT, WARN]) & (table["gate"] != SURFACE)]
