@@ -1,6 +1,6 @@
 # Task T15 report: E2 threshold rules and the calibration trap
 
-Implemented by: SA (the plan lists "MB runs; TA analyses", reviewer SA; the team moved it to SA) · Reviewer: TA · Branch: `sa/T15-thresholds` (local, not pushed) · Week 9 · Date: 2026-11-02
+Implemented by: SA (the plan lists "MB runs; TA analyses", reviewer SA; the team moved it to SA) · Reviewer: TA · Branch: `sa/T15-thresholds` (merged into `main`) · Week 9 · Date: 2026-11-02
 
 **Status.**
 - **Steps.** Steps 1–4 are done, and step 5 is drafted for TA.
@@ -18,7 +18,7 @@ Implemented by: SA (the plan lists "MB runs; TA analyses", reviewer SA; the team
 | Card item | Where it is done |
 |---|---|
 | Input: E1 probe files; `configs/experiments/E2.yaml` | `probes/20261029-034653-T14-qwen1.5b-mwe-s11/` (960 files); plan settings in `experiment_plans.E2` of `base.yaml` (E2.yaml only names the experiment, as for E1) |
-| Output: metrics with `experiment = E2` | `results/runs/20261102-192323-T15-qwen1.5b-mwe-s11/metrics.parquet`, 25,920 rows (960 probes × 27) |
+| Output: metrics with `experiment = E2` | `results/runs/20261102-201931-T15-qwen1.5b-mwe-s11/metrics.parquet`, 25,920 rows (960 probes × 27) |
 | Output: `fig_E2_trap.pdf` | `report/figures/draft/fig_E2_trap.pdf` (and `.png`): achieved FPR on test per estimator, θ on thr vs fit, one panel per rule (`gauss`, `pct`), target line at 0.02 |
 | Output: `docs/analysis/E2.md` | written (draft for TA), numbers from `results/derived/E2_tables.md` |
 | Step 1: load each E1 probe, no refitting | `load_probe`; β is never refitted. Each probe is refused unless its stored θ is reproduced exactly (§3) |
@@ -155,6 +155,8 @@ These are logged in `docs/DECISIONS.md` under 2026-11-02:
 4. **The strength hypothesis.** "Inflation grows with estimator strength" holds for `mm` vs `cvlr`, not for `lw` vs `cvlr`. TA should phrase the H-statement as overfit-driven (E2.md §2).
 5. **`gauss` is not a certifying rule here.** The report should say so; `pct` is the pipeline's rule.
 6. **Ownership.** The plan names MB (run) and TA (analysis). SA implemented both on agreement; TA reviews E2.md and owns its final paragraph.
+
+7. **The run was regenerated.** The first E2 run's folder, `20261102-192323-T15-qwen1.5b-mwe-s11`, was lost when the local `results/` folder was replaced with MB's copy during T16 (`results/runs/` is git-ignored). E2 was rerun as `20261102-201931-T15-qwen1.5b-mwe-s11`. Again 960 of 960 probes reproduced their θ, and the regenerated `E2_tables.md` is identical to the committed one except for its run-ID line. The figure is unchanged: the PNG is byte-identical, and the PDF differs only in its embedded creation date. So E2 is reproducible from the probes alone.
 
 ## 10. How to rerun
 
