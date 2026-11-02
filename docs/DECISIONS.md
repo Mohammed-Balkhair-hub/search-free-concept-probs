@@ -217,3 +217,22 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - **Result.** All `mwe` caches now pass. `qwen0.5b/mwe` 0.99717 / 0.97; `qwen0.5b/mwe_prompt_only` 0.99785 / 0.99; `qwen1.5b/mwe_prompt_only` 0.99965 / 1.15; `qwen1.5b/mwe` 0.99954 / 1.04.
   - **For T18.** T18 measures the same on `qwen7b` and `llama8b` before trusting the limit.
 - **`mwe` prompt-only caches.** For both models: 200 items per concept, all 46 concepts (18,400 rows). S0 gives 0.500000 on all 46 concepts for both (runs `20261029-013124-T11-qwen1.5b-mwe-s11` and `20261029-013133-T11-qwen0.5b-mwe-s11`).
+
+## 2026-11-02 (Task T15, SA)
+
+- **Which probes.** T15's inputs name the E1 probes "at the swept layer", while acceptance test (b) asks for all 960 E1 files, which also include the copied layer. E2 reloads and rescores all 960. Metrics carry `layer_rule`; the analysis is at the swept layer and the copied layer is a secondary table.
+- **Threshold specs.** The ten specs are four rules under `balanced` on `thr`, plus all four rules under `target_fpr` on `thr`, plus `gauss` and `pct` under `target_fpr` on `fit`. `platt` and `iso` under `target_fpr` are included only to record their NaN (Section 3.6), which makes acceptance test (c) checkable. Each spec gets the metrics of its objective, evaluated on `test` (T15 step 4), plus the threshold-free test `auroc` as a cross-check against `E1_tables.md`.
+- **No refit, proven.** A probe is used only after it passes three checks:
+  - its metadata names the source run, the cache's model revision and the split manifest hash;
+  - its fit-row count equals its `n_train_rows`;
+  - its stored θ (four rules, `target_fpr` on `thr`) is reproduced exactly from the rescored rows.
+  All 960 passed.
+- **Acceptance test (a) by rule.** The plan's own wording: "if not, the threshold module is checked before any interpretation".
+  - (a) is a hard failure for the primary rule `pct`, the pipeline's rule.
+  - A miss by `gauss` is reported, not failed, once the module is checked. `scripts/check_e2_gauss.py` shows the module equals Section 3.6's formula and hits 0.02 on Gaussian negatives, and that the real thr negatives are skewed and heavy-tailed.
+- **Holm families.**
+  - The trap: 4 estimators, one family per rule.
+  - Strength: the 2 pairs `mm`−`cvlr` and `lw`−`cvlr`, one family per rule.
+  - Balanced accuracy: 6 rule pairs, one family per estimator.
+  - Each concept is averaged over seeds first (Section 3.8).
+- **Certification quality.** A concept "misses" when its seed-mean achieved FPR (θ on `thr`) is outside 0.02 ± 0.01 (`experiment_plans.E2.fpr_tolerance`). Single settings are counted too.
