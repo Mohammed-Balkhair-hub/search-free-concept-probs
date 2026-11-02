@@ -969,6 +969,37 @@ experiment_plans:
     - pct
     - platt
     - iso
+    experiment: E2
+    model: qwen1.5b
+    dataset: mwe
+    source_plan: E1
+    source_run: 20261029-034653-T14-qwen1.5b-mwe-s11
+    expected_probes: 960
+    eval_splits:
+    - test
+    thresholds:
+    - gauss/balanced/thr
+    - pct/balanced/thr
+    - platt/balanced/thr
+    - iso/balanced/thr
+    - gauss/target_fpr/thr
+    - pct/target_fpr/thr
+    - platt/target_fpr/thr
+    - iso/target_fpr/thr
+    - gauss/target_fpr/fit
+    - pct/target_fpr/fit
+    trap_rules:
+    - gauss
+    - pct
+    primary_rule: pct
+    analysis_layer_rule: swept
+    strength_pairs:
+    - - mm
+      - cvlr
+    - - lw
+      - cvlr
+    fpr_tolerance: 0.01
+    material_difference: 0.01
   E3:
     task_id: T17
     n_grid:
