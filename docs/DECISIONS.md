@@ -236,3 +236,20 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Balanced accuracy: 6 rule pairs, one family per estimator.
   - Each concept is averaged over seeds first (Section 3.8).
 - **Certification quality.** A concept "misses" when its seed-mean achieved FPR (θ on `thr`) is outside 0.02 ± 0.01 (`experiment_plans.E2.fpr_tolerance`). Single settings are counted too.
+
+## 2026-11-02 (Task T16, SA)
+
+- **Known-good concepts come from `oas`.** They are chosen under `oas`, the chosen closed-form variant (T11), as Section 5.4 states. The T16 card says `lw`, but it was written before T11 chose the variant. The ranking is E1's concept-mean test AUROC at the swept layer, averaged over seeds. The list was committed (`8351e5a`) before the study ran, and `scripts/gate_table.py study` refuses an uncommitted list.
+- **Repetition study design.** Each of the 20 evaluations per concept is a full random-label gate (median of 5 shuffles) on its own block of repetitions, 5 … 104. The blocks are disjoint from the canonical 0 … 4 and from each other. The setting is `oas`, swept layer, seed 11, n = 1,000. Its rows go into `gate.parquet` under the study's own `run_id`, and the per-evaluation detail is in `repetition_study.parquet`.
+- **Classifying rejections (Section 5.4, v1).** Rejections are classified per unit (an MWE result concept, or a dataset) at the swept layer, at each sweep point. The copied layer is a secondary table.
+  - `true`: every estimator rejects in at least 2 of 3 seeds.
+  - `false`: rejected under one estimator only, or in one seed only.
+  - `mixed`: any other rejection. Section 5.4 defines only true and false, so mixed is reported separately rather than forced into either.
+  - Surface units have no estimator: true at ≥ 2 rejecting seeds, false at 1.
+- **False-rejection rate.** It is reported two ways: false / rejected units ("false share") and false / units evaluated.
+- **Gate table v1 layout.** One row per (dataset or concept, gate, estimator).
+  - `decision` is the decision of at least 2 of 3 seeds, reject before warn.
+  - Every seed's decision is kept in `gate.parquet`.
+  - The pipeline AUROC is the seed-mean test AUROC: of that estimator, or averaged over the 4 estimators for surface rows.
+  - Datasets the surface gate rejects are marked "excluded by gate".
+- **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
