@@ -3,7 +3,8 @@
 A setting is one fit: (model, dataset, concept, layer, estimator, n, seed) plus
 its experiment and layer rule. A plan holds everything its settings share: the
 threshold specifications, the evaluation splits, the gates and the number of
-shuffled-label repetitions. Plans come from `experiment_plans.<name>` in
+shuffled-label repetitions; a plan with `n_grid` (E3) repeats every setting at
+each n. Plans come from `experiment_plans.<name>` in
 `configs/base.yaml`:
 
     plan = Plan.from_config(cfg, "T09_dev")
@@ -129,6 +130,7 @@ class Plan:
     copylr_lambda: float | None = None
     swept_layer: str = ""
     sweep: Plan | None = None
+    n_grid: tuple[int, ...] = ()
 
     @classmethod
     def from_config(cls, cfg: DictConfig, name: str) -> Plan:
@@ -166,6 +168,7 @@ class Plan:
             swept_layer=str(spec.get("swept_layer", "")),
             gates=bool(spec.get("gates", True)),
             write_probes=bool(spec.get("write_probes", True)),
+            n_grid=tuple(int(item) for item in spec.get("n_grid", ())),
         )
         if "sweep" in spec:
             plan = replace(plan, sweep=sweep_plan(cfg, plan, spec.sweep))
@@ -189,12 +192,21 @@ class Plan:
         if (SWEEP in self.layer_rules or self.experiment == S1) and str(names.test) in self.eval_splits:
             raise PlanError("the layer sweep never reads the test split (Section 3.9, T11 (a))")
         unset = int(cfg.pipeline.unset_index)
-        if self.n_target != unset and (self.n_target <= 0 or self.n_target % 2):
-            raise PlanError(f"n must be a positive even row count or -1, got {self.n_target}")
+        for n in self.n_targets():
+            if n != unset and (n <= 0 or n % 2):
+                raise PlanError(f"n must be a positive even row count or -1, got {n}")
+        if self.n_grid and self.n_target != unset:
+            raise PlanError("a plan sets n_train or n_grid, not both")
+        if len(set(self.n_grid)) != len(self.n_grid):
+            raise PlanError(f"n_grid repeats a value: {self.n_grid}")
         if self.gates and self.repetitions <= 0:
             raise PlanError("the random-label gate needs at least one repetition")
         if not self.concepts:
             raise PlanError(f"plan {self.name} has no concepts")
+
+    def n_targets(self) -> tuple[int, ...]:
+        """The n of every setting: the plan's `n_grid` (E3), else its single `n_train`."""
+        return self.n_grid or (self.n_target,)
 
     def settings(self, cfg: DictConfig, n_blocks: int, swept_layer: int | None = None) -> list[Setting]:
         """Every setting of the plan, ordered by layer so each layer slab is read once.
@@ -212,24 +224,25 @@ class Plan:
             for layer in layers:
                 for concept in self.concepts:
                     for seed in self.seeds:
-                        for estimator in self.estimators:
-                            if estimator == COPYLR and skip_copylr:
-                                continue
-                            out.append(
-                                Setting(
-                                    experiment=self.experiment,
-                                    task_id=self.task_id,
-                                    model=self.model,
-                                    dataset=self.dataset,
-                                    concept=concept,
-                                    layer=layer,
-                                    layer_rule=layer_rule,
-                                    estimator=estimator,
-                                    n_target=self.n_target,
-                                    seed=seed,
+                        for n_target in self.n_targets():
+                            for estimator in self.estimators:
+                                if estimator == COPYLR and skip_copylr:
+                                    continue
+                                out.append(
+                                    Setting(
+                                        experiment=self.experiment,
+                                        task_id=self.task_id,
+                                        model=self.model,
+                                        dataset=self.dataset,
+                                        concept=concept,
+                                        layer=layer,
+                                        layer_rule=layer_rule,
+                                        estimator=estimator,
+                                        n_target=n_target,
+                                        seed=seed,
+                                    )
                                 )
-                            )
-        return sorted(out, key=lambda s: (s.layer, s.concept, s.seed, s.estimator, s.layer_rule))
+        return sorted(out, key=lambda s: (s.layer, s.concept, s.seed, s.n_target, s.estimator, s.layer_rule))
 
 
 def concept_list(cfg: DictConfig, chosen, dataset: str) -> list[str]:
