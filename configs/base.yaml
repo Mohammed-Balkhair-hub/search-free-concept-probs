@@ -939,6 +939,23 @@ pipeline:
   threshold_separator: /
   all_rows_tag: all
   layer_slabs_kept: 2
+gate_table:
+  task_id: T16
+  owner: SA
+  source_run: 20261029-034653-T14-qwen1.5b-mwe-s11
+  source_experiment: E1
+  dataset_plans:
+  - GATE_tqa
+  - GATE_halud
+  - GATE_haluqa
+  known_good_layer_rule: swept
+  known_good_eval_split: test
+  study_seed: 11
+  study_first_repetition: 5
+  wilson_confidence: 0.95
+  excluded_label: excluded by gate
+  table_path: results/canonical/gate_table_v1.csv
+  known_good_path: docs/analysis/GATES.md
 experiment_plans:
   E1:
     task_id: T14
@@ -1000,6 +1017,69 @@ experiment_plans:
       - cvlr
     fpr_tolerance: 0.01
     material_difference: 0.01
+  GATE_tqa:
+    experiment: GATE
+    task_id: T16
+    model: qwen1.5b
+    dataset: tqa
+    n_train: 1000
+    threshold_rule: pct
+    threshold_split: thr
+    objective: target_fpr
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    layer_rules:
+    - swept
+    seeds:
+    - 11
+    - 22
+    - 33
+    shuffle_repetitions: 5
+  GATE_halud:
+    experiment: GATE
+    task_id: T16
+    model: qwen1.5b
+    dataset: halud
+    n_train: 1000
+    threshold_rule: pct
+    threshold_split: thr
+    objective: target_fpr
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    layer_rules:
+    - swept
+    seeds:
+    - 11
+    - 22
+    - 33
+    shuffle_repetitions: 5
+  GATE_haluqa:
+    experiment: GATE
+    task_id: T16
+    model: qwen1.5b
+    dataset: haluqa
+    n_train: 1000
+    threshold_rule: pct
+    threshold_split: thr
+    objective: target_fpr
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    layer_rules:
+    - swept
+    seeds:
+    - 11
+    - 22
+    - 33
+    shuffle_repetitions: 5
   E3:
     task_id: T17
     n_grid:
