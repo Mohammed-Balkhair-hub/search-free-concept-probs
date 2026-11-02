@@ -706,6 +706,19 @@ Surface rows use the placeholders of `gates.placeholders`: `model = "none"`, `es
 
 `scripts/check_layer_choice.py` re-derives every entry from its run's metrics with separate code (T11 acceptance test (d)).
 
+`lambda_copied.json` (T17 step 1) is the copied constant of `copylr` (Section 3.5). It is written once by `scripts/choose_lambda_copied.py`, which refuses to overwrite it, and validated by `probepipe.schemas.validate_lambda_copied`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `lambda` | float | the λ `cvlr` chose; a value of `directions.cvlr.lambdas` |
+| `scaling` | string | `directions.copylr.scaling` (`raw`); the `cvlr` grid is restricted to it |
+| `dataset`, `model`, `seed`, `n_target` | string, string, int, int | `directions.copylr.lambda_source_*` (`halud`, `qwen1.5b`, 11, 1000) |
+| `layer` | int | the swept layer of `model` in `layer_choice.json` |
+| `n_train` | int | fit rows used |
+| `cv_auroc` | float | mean CV AUROC of the chosen λ |
+| `mean_auroc_by_lambda` | object | mean CV AUROC for every λ of the grid (keys are the λ values); its best value, ties to the larger λ, is `lambda` |
+| `run_id` | string | the T17 run that chose it |
+
 ## Gates API (T10)
 
 `from probepipe.gates import ...`. Every gate returns a `GateResult(gate, statistic, cutoff, decision, n_fit_rows, n_thr_rows, shuffled_aurocs)`. A non-finite statistic raises `ValueError` and is never written. Gates read only the `fit` and `thr` splits.
