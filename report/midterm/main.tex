@@ -84,8 +84,8 @@ Figure~\ref{fig:pipeline} shows the pipeline. Every concept is split by item (a 
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}[node distance=3mm, every node/.style={font=\scriptsize, align=center},
-  box/.style={draw, rounded corners=1pt, minimum height=9mm, text width=21mm, inner sep=2pt},
-  gate/.style={box, fill=black!12}, >={Stealth[length=1.6mm]}]
+  box/.style={draw, rounded corners=1pt, minimum height=9mm, text width=21mm, inner sep=2pt, fill=blue!6},
+  gate/.style={box, fill=orange!25}, >={Stealth[length=1.6mm]}]
 \node (in) [box, text width=15mm] {model +\\labelled pairs};
 \node (s0) [gate, right=of in] {\textbf{S0 position}\\prompt-only probe\\must be at chance};
 \node (s1) [box, right=of s0] {\textbf{S1 layer}\\swept once per model\\(6 held-out concepts)};
@@ -275,7 +275,7 @@ On one model, the proposal's success criterion fails as written: the closed-form
 \section*{Group members}
 %-------------------------------------------------------------------------------
 \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
-\item \textbf{Mohammed Balkhair} (218819, team lead): repository and CI, extraction, closed-form estimators, pipeline runner, layer sweeps, the whitespace finding, E1 and E3 runs, literature review. Next: 7B/8B extraction, E4--E6, freeze, method and results.
+\item \textbf{Mohammed Balkhair} (218819): repository and CI, extraction, closed-form estimators, pipeline runner, layer sweeps, the whitespace finding, E1 and E3 runs, literature review. Next: 7B/8B extraction, E4--E6, freeze, method and results.
 \item \textbf{Turki AlSuhaibani} (224819): threshold rules, metrics, logistic baselines, statistics module. Next: E1--E3 interpretation, final figures, related work.
 \item \textbf{Saeed Asiri} (218833): data and manifests, splits and S0, the three gates, E2, gate table v1, this report. Next: gate table v2, limitations and data sections, reproduction guide.
 \end{itemize}
@@ -284,7 +284,7 @@ Contributions are taken from task reports and git history.
 %-------------------------------------------------------------------------------
 \section*{AI-use disclosure}
 %-------------------------------------------------------------------------------
-All three members used Anthropic's Claude Opus 5.5 in the Claude Code tool to write and test code, run analyses and draft task reports; git records it as co-author on commits by all three (four early data-loader commits name Claude Opus 5 and Sonnet 5). Claude Opus 5.5 drafted this report from Saeed Asiri's instructions; every number comes from a script over stored results, and citations were checked against their sources. Details: Appendix~\ref{app:ai}. \confirm{Mohammed Balkhair, as team lead, to approve the contributions list and the final text}.
+All three members used Anthropic's Claude Opus 5.5 in the Claude Code tool to write and test code, run analyses and draft task reports; git records it as co-author on commits by all three (four early data-loader commits name Claude Opus 5 and Sonnet 5). Claude Opus 5.5 drafted this report from Saeed Asiri's instructions; every number comes from a script over stored results, and citations were checked against their sources. Details: Appendix~\ref{app:ai}.
 
 \bibliographystyle{plain}
 \bibliography{main}

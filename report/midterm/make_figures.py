@@ -8,8 +8,8 @@
 - figures/fig_e2_trap.pdf: achieved test FPR with θ set on thr vs on fit, rule pct
   (results/derived/E2_tables.md; the numbers of scripts/analyse_E2.py's fig_E2_trap).
 
-Every series differs by marker and line style as well as by grey level, so the
-figures read in black and white.
+Colours are the Okabe-Ito colour-blind-safe palette; every series also differs by
+marker, line style or hatching, so the figures still read when printed in grey.
 """
 
 from __future__ import annotations
@@ -25,10 +25,10 @@ from build_numbers import DERIVED, fixed, num, table
 
 OUT = Path(__file__).resolve().parent / "figures"
 STYLE = {
-    "mm": dict(color="0.65", marker="v", linestyle=":", label="mass-mean (mm)"),
-    "oas": dict(color="0.0", marker="o", linestyle="-", label="closed form (oas)"),
-    "cvlr": dict(color="0.35", marker="s", linestyle="--", label="tuned LR (cvlr)"),
-    "copylr": dict(color="0.5", marker="^", linestyle="-.", label=r"copied $\lambda$ (copylr)"),
+    "mm": dict(color="#999999", marker="v", linestyle=":", label="mass-mean (mm)"),
+    "oas": dict(color="#0072B2", marker="o", linestyle="-", label="closed form (oas)"),
+    "cvlr": dict(color="#D55E00", marker="s", linestyle="--", label="tuned LR (cvlr)"),
+    "copylr": dict(color="#009E73", marker="^", linestyle="-.", label=r"copied $\lambda$ (copylr)"),
 }
 plt.rcParams.update({"font.size": 7, "font.family": "serif", "axes.linewidth": 0.6, "pdf.fonttype": 42})
 
@@ -72,8 +72,8 @@ def e2() -> None:
     for i, est in enumerate(order):
         r = fpr.loc[est]
         for j, (col, lo, hi, face, hatch, label) in enumerate(
-            [("mean_thr", "mean_thr_low", "mean_thr_high", "0.85", "", r"$\theta$ on separate split (thr)"),
-             ("mean_fit", "mean_fit_low", "mean_fit_high", "0.25", "////", r"$\theta$ on fitting data (fit)")]
+            [("mean_thr", "mean_thr_low", "mean_thr_high", "#56B4E9", "", r"$\theta$ on separate split (thr)"),
+             ("mean_fit", "mean_fit_low", "mean_fit_high", "#E69F00", "////", r"$\theta$ on fitting data (fit)")]
         ):
             y = num(r[col])
             err = [[y - num(r[lo])], [num(r[hi]) - y]]

@@ -33,7 +33,7 @@ No result comes from an unmerged branch.
    - η² without `mm`;
    - negatives per split;
    - HaluEval-QA answer lengths.
-2. **The report figures are redrawn from the derived tables** (`make_figures.py`). They use the same numbers as `analyse_E2.py` and `analyse_E3.py`, but are one-column and grayscale-safe. The draft figures in `report/figures/draft/` are unchanged.
+2. **The report figures are redrawn from the derived tables** (`make_figures.py`). They use the same numbers as `analyse_E2.py` and `analyse_E3.py`, are one-column, and use the colour-blind-safe Okabe-Ito palette; markers and hatching keep them readable in grey. The draft figures in `report/figures/draft/` are unchanged.
 3. **The success criterion is reported exactly as the proposal states it.** It passes on MWE and fails on `tqa` and `halud`, so it **fails overall**. The persona-only pass is labelled a post-hoc narrowing.
 4. **A post-hoc check was added and labelled as such:** η² without `mm`. It shows that H1's estimator effect comes from the weak `mm` baseline. Without `mm`, the layer explains 0.067 and the estimator 0.028. This is the most informative H1 result, and the report says so.
 5. **Status labels.**
@@ -60,7 +60,7 @@ No result comes from an unmerged branch.
 | Causal / Patchscope check (feedback) | no code in the repo | Changes, Evaluation §6.5 |
 | HaluEval-D surface artifact | trailing-whitespace artifact found by inspection (T12); the gate only warned | Motivation, Gates, Discussion |
 
-## 4. `\confirm` items (1 left)
+## 4. `\confirm` items (none left)
 
 Resolved by SA on 2026-11-03:
 - **No H1 prediction was recorded.** The report says so.
@@ -68,10 +68,9 @@ Resolved by SA on 2026-11-03:
 - **No 7B run, and Ibex not used.**
 - **All three members used Claude Opus 5.5.**
 
-Also resolved: Mohammed Balkhair is team lead and owns the causal pilot.
+Also resolved: Mohammed Balkhair owns the causal pilot.
 
-Still open (1):
-- **Mohammed Balkhair, as team lead:** approve the contributions list and the final text.
+Still open: none. The approval line was removed at SA's request.
 
 The `\confirm` macro prints in red. Remove each one once it is answered.
 
@@ -136,7 +135,7 @@ Rejected or deferred, with reasons:
 5. **The achieved FPR is systematically above target** (mean 0.026–0.028 for 0.02), and 12–16 of 40 concepts fall outside ±0.01.
 6. **No causal or semantic check.** Feedback 4 is not done.
 7. **7B extraction has not started**, Ibex is unconfirmed, and E4–E6 are not run.
-8. **One `\confirm` item remains** in red: approval by the team lead.
+8. **No `\confirm` items remain.** The team has not formally signed off the contributions list in the repo.
 9. **The whitespace fix used a test-split AUROC in its diagnosis.**
 
 ## 7. Rebuild commands
