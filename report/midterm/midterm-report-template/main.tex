@@ -1,0 +1,189 @@
+\documentclass[letterpaper,twocolumn,10pt]{article}
+\usepackage{usenix}
+
+
+\usepackage{amsmath}
+
+
+
+%-------------------------------------------------------------------------------
+\begin{document}
+%-------------------------------------------------------------------------------
+
+%don't want date printed
+\date{}
+
+
+\title{\Large \bf Project: XYZ}
+
+%for single author (just remove % characters)
+\author{
+{\rm Team Member 1}\\
+KAUST
+\and
+{\rm Team Member 2}\\
+KAUST
+% copy the following lines to add more authors
+% \and
+% {\rm Name}\\
+%Name Institution
+} % end author
+
+\maketitle
+
+%-------------------------------------------------------------------------------
+\begin{abstract}
+%-------------------------------------------------------------------------------
+Your abstract text goes here. The abstract is optional in the midterm report.
+An effective abstract follows some basic rules, which you can read here \cite{john-wilkes-keynote}.
+\end{abstract}
+
+%-------------------------------------------------------------------------------
+\section{Introduction}
+%-------------------------------------------------------------------------------
+
+The midterm report is the first draft of your final report: write it in the
+same structure, and keep the sections that are already solid so they carry over.
+It is 4--6 pages (references and appendices do not count towards the limit).
+See the checklist at the end for which sections must be complete now.
+
+Highlight the importance and give intuition of solution.
+State the specific claim your project tests, and what result would falsify it.
+
+%-------------------------------------------------------------------------------
+\section{Motivation}
+%-------------------------------------------------------------------------------
+
+Use data and simple examples.
+A concrete failure case (a prompt, a trace, a measurement) is worth more than a citation to a leaderboard.
+
+%-------------------------------------------------------------------------------
+\section{Overview}
+%-------------------------------------------------------------------------------
+
+Summarize your overall solution so that readers can follow later.
+
+%-------------------------------------------------------------------------------
+\section{Core idea}
+%-------------------------------------------------------------------------------
+
+Main contribution w/ challenges and how you address them.
+
+%-------------------------------------------------------------------------------
+\section{Implementation}
+%-------------------------------------------------------------------------------
+
+Discuss non-obvious parts of your implementation.
+Name the exact models and versions, the prompts or prompt templates, the
+frameworks, and the compute you used (GPU type and hours, or API calls and cost).
+
+%-------------------------------------------------------------------------------
+\section{Evaluation}
+%-------------------------------------------------------------------------------
+
+Convince readers that it works and when it fails.
+At this stage, report the results you have, even if preliminary or negative.
+For each experiment, state:
+\begin{itemize}
+\item Datasets and benchmarks, and why they measure what you claim.
+\item Baselines you actually ran, under the same budget and harness.
+\item Metrics, and how many runs or seeds each number is based on.
+\item If an LLM grades outputs (LLM-as-a-judge), how you checked it against human judgment.
+\item Whether the test data could have been seen in training (contamination).
+\end{itemize}
+Mark clearly which results are final and which are placeholders for experiments still to run.
+
+%-------------------------------------------------------------------------------
+\section{Related Work}
+%-------------------------------------------------------------------------------
+
+Let readers know that you know your competition!
+Say precisely how your work differs from the closest papers, not only that it does.
+
+%-------------------------------------------------------------------------------
+\section{Discussion}
+%-------------------------------------------------------------------------------
+
+Know your limitations and possible workarounds.
+
+%-------------------------------------------------------------------------------
+\section{Conclusion}
+%-------------------------------------------------------------------------------
+
+Summarize the work and point out future work.
+
+%-------------------------------------------------------------------------------
+\section*{Changes since the proposal}
+%-------------------------------------------------------------------------------
+
+What changed in scope, method or evaluation since the proposal, and why.
+Say what turned out to be harder than expected, and what you learned from it.
+Explain how you responded to the feedback you received on the proposal.
+If you dropped part of the plan, say so; a scope cut that is explained is
+better than one that is hidden.
+
+%-------------------------------------------------------------------------------
+\section*{Project status and plan}
+%-------------------------------------------------------------------------------
+
+Tell us the current status and what tasks you still need to complete before the
+end of the project (final presentation 2026-12-07, final report 2026-12-10).
+Estimate the time requirements for these tasks. Ensure you prioritize so that
+you can complete the most crucial tasks in time, and name a fallback if the
+riskiest task does not work out.
+
+\begin{itemize}
+  \item Week of 2026-11-09: \ldots
+  \item Week of 2026-11-16: \ldots
+\end{itemize}
+
+%-------------------------------------------------------------------------------
+\section*{Group members}
+%-------------------------------------------------------------------------------
+
+This report is by:
+\begin{itemize}
+  \item Teammate 1 - KAUST ID
+  \item Teammate 2 - KAUST ID
+\end{itemize}
+
+For teams of two or more: what each member has done so far, and what each will
+do for the rest of the term. Solo projects can omit this paragraph.
+
+%-------------------------------------------------------------------------------
+\section*{AI-use disclosure}
+%-------------------------------------------------------------------------------
+
+If you used AI coding or writing assistants, say so here in a short paragraph:
+which models and tools, and where in the work they were applied. This is
+required, and it is not held against you; undisclosed use is. Put any lengthy
+details, such as prompts, in the appendix.
+
+%-------------------------------------------------------------------------------
+\section*{Checklist}
+%-------------------------------------------------------------------------------
+
+\begin{itemize}
+  \item The midterm report should have a complete introduction written; moreover motivation, core idea, evaluation (with the results you have so far) and related work are fully drafted. Other sections do not need to be drafted yet.
+  \item Include the changes since the proposal, the status of the project and a plan for the remaining time.
+  \item Ensure the group members (and, for teams, their contributions) are listed, and the AI-use disclosure is filled in.
+  \item Remove the template text, the placeholder reference \cite{john-wilkes-keynote} and this checklist.
+  \item Submit via HotCRP by 2026-11-05, 23:59 AST, as a new submission titled ``Midterm: \textless project title\textgreater''.
+\end{itemize}
+
+%-------------------------------------------------------------------------------
+\bibliographystyle{plain}
+\bibliography{main.bib}
+
+%-------------------------------------------------------------------------------
+\appendix
+\section{AI-use details}
+%-------------------------------------------------------------------------------
+
+Optional. Lengthy details of your AI use, such as example prompts or
+transcripts, go here rather than in the main body. Like all appendices, this
+does not count towards the page limit.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\end{document}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
