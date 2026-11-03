@@ -263,7 +263,7 @@ On one model, the proposal's success criterion fails as written: the closed-form
 \textbf{Remaining work} (owner; estimate from measured runtimes where they exist):
 \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
 \item \emph{Rest of this week (to 8 Nov):} review $\lambda=30$ and write the H1--H3 paragraphs (TA, 1 day); start Qwen2.5-7B extraction (MB; planned 2--5 h of offloaded GPU time per MWE cache).
-\item \emph{Week of 9 Nov:} E5 dataset axis on 1.5B (MB; S1 took 30 min of CPU on 1.5B); E1 on Qwen2.5-0.5B for E4 (MB; about 2 h, like E1); causal pilot that steers with \est{oas} directions of 2 known-good concepts (\confirm{owner and whether the team commits to it}; 3 days).
+\item \emph{Week of 9 Nov:} E5 dataset axis on 1.5B (MB; S1 took 30 min of CPU on 1.5B); E1 on Qwen2.5-0.5B for E4 (MB; about 2 h, like E1); causal pilot that steers with \est{oas} directions of 2 known-good concepts (MB; 3 days).
 \item \emph{Week of 16 Nov:} E4 on 7B (MB; E1 took 2 h on 1.5B and a closed-form fit is about 4$\times$ slower at the 7B width, so one overnight run); E5 model axis (MB, 1 day); gate table v2 with E3's $n$ axis and known-good studies for all gates, all estimators and small $n$ (SA, 3 days).
 \item \emph{Week of 23 Nov:} E6 transfer with 10 seeds (MB, TA, 2 days); freeze the results file on 29 Nov (MB). If E6 is late, it is dropped and the freeze goes ahead.
 \item \emph{Week of 30 Nov:} figures from the frozen file (TA); report draft, limitations and data sections (all; SA limitations); \texttt{HOW\_TO\_REPRODUCE.md} with the commands for the headline E1 result (SA, 1 day).
@@ -275,16 +275,16 @@ On one model, the proposal's success criterion fails as written: the closed-form
 \section*{Group members}
 %-------------------------------------------------------------------------------
 \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
-\item \textbf{Mohammed Balkhair} (218819): repository and CI, extraction, closed-form estimators, pipeline runner, layer sweeps, the whitespace finding, E1 and E3 runs, literature review. Next: 7B/8B extraction, E4--E6, freeze, method and results.
+\item \textbf{Mohammed Balkhair} (218819, team lead): repository and CI, extraction, closed-form estimators, pipeline runner, layer sweeps, the whitespace finding, E1 and E3 runs, literature review. Next: 7B/8B extraction, E4--E6, freeze, method and results.
 \item \textbf{Turki AlSuhaibani} (224819): threshold rules, metrics, logistic baselines, statistics module. Next: E1--E3 interpretation, final figures, related work.
 \item \textbf{Saeed Asiri} (218833): data and manifests, splits and S0, the three gates, E2, gate table v1, this report. Next: gate table v2, limitations and data sections, reproduction guide.
 \end{itemize}
-Contributions are taken from task reports and git history \confirm{each member's agreement with this list}.
+Contributions are taken from task reports and git history.
 
 %-------------------------------------------------------------------------------
 \section*{AI-use disclosure}
 %-------------------------------------------------------------------------------
-All three members used Anthropic's Claude Opus 5.5 in the Claude Code tool to write and test code, run analyses and draft task reports; git records it as co-author on commits by all three (four early data-loader commits name Claude Opus 5 and Sonnet 5). Claude Opus 5.5 drafted this report from Saeed Asiri's instructions; every number comes from a script over stored results, and citations were checked against their sources. Details: Appendix~\ref{app:ai}. The team reviewed the text \confirm{each member's review of the final text}.
+All three members used Anthropic's Claude Opus 5.5 in the Claude Code tool to write and test code, run analyses and draft task reports; git records it as co-author on commits by all three (four early data-loader commits name Claude Opus 5 and Sonnet 5). Claude Opus 5.5 drafted this report from Saeed Asiri's instructions; every number comes from a script over stored results, and citations were checked against their sources. Details: Appendix~\ref{app:ai}. \confirm{Mohammed Balkhair, as team lead, to approve the contributions list and the final text}.
 
 \bibliographystyle{plain}
 \bibliography{main}
