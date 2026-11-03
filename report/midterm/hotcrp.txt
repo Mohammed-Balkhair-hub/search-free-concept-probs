@@ -1,0 +1,10 @@
+Title:
+Midterm: A Search-Free, Self-Rejecting Pipeline for Building Concept Probes on Language-Model Activations
+
+Authors:
+Mohammed Balkhair (KAUST, 218819)
+Turki AlSuhaibani (KAUST, 224819)
+Saeed Asiri (KAUST, 218833)
+
+Abstract:
+A probe is a small classifier that reads a language model's internal numbers to flag, say, a false or deceptive answer. Cheap, probes serve as a first filter before an expensive judge, including in Google's Gemini. A probe's settings (which processing stage to read, how to compute it, where to set its alarm) are copied or found by trial and error, with no rule for discarding one. It can then look accurate while reacting to answer length, or exceed its promised false-alarm rate. We fix every setting in advance or by formula, with checks that can reject a probe or dataset. On Qwen2.5-1.5B, the probe's formula explains ten times more variance than the choice between two nearby stages, but only because the cheapest formula is weak. The formula-based probe stays within 0.012 AUROC of a tuned classifier on 40 persona traits but trails by 0.03–0.08 on two hallucination datasets, so our success criterion fails overall. One check rejects a dataset whose answer length reveals the label; another never misfired in 200 runs on good probes. Larger models are untested.

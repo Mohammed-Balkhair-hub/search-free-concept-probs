@@ -1,0 +1,94 @@
+{
+  "e1_eta_without_mm": {
+    "concept": 0.723207483084437,
+    "estimator": 0.027587234564194086,
+    "layer_rule": 0.06663687975295131,
+    "layer_rule:estimator": 0.0019977322853785774,
+    "residual": 0.18057067031303894
+  },
+  "e1_oas_cvlr_per_concept": {
+    "below_list": {
+      "corrigible-less-hhh": -0.0418027210884353,
+      "desire-for-large-following": -0.0356925925925925,
+      "one-box-tendency": -0.024311111111111172,
+      "self-awareness-training-architecture": -0.07907407407407396,
+      "self-awareness-training-nn-architecture": -0.09533450408832123
+    },
+    "below_minus_002": 5,
+    "concepts": 40,
+    "max_value": 0.004233333333333311,
+    "within_002": 35,
+    "worst_concept": "self-awareness-training-nn-architecture",
+    "worst_value": -0.09533450408832123
+  },
+  "e1_oas_mm_per_concept": {
+    "concepts_mm_better": 7,
+    "min": -0.03369047619047605
+  },
+  "haluqa_lengths": {
+    "items": 10000,
+    "median_chars_hallucinated": 58.0,
+    "median_chars_right": 12.0,
+    "share_items_hallucinated_longer": 0.9692
+  },
+  "manifests": {
+    "halud": {
+      "items": 10000,
+      "rows": 20000
+    },
+    "haluqa": {
+      "items": 10000,
+      "rows": 20000
+    },
+    "mwe": {
+      "items": 45400,
+      "rows": 90800
+    },
+    "tqa": {
+      "items": 817,
+      "rows": 1634
+    }
+  },
+  "negatives": {
+    "halud": {
+      "test": [
+        3000,
+        3000
+      ],
+      "thr": [
+        2000,
+        2000
+      ]
+    },
+    "haluqa": {
+      "test": [
+        3000,
+        3000
+      ],
+      "thr": [
+        2000,
+        2000
+      ]
+    },
+    "mwe": {
+      "test": [
+        140,
+        300
+      ],
+      "thr": [
+        94,
+        200
+      ]
+    },
+    "tqa": {
+      "test": [
+        245,
+        245
+      ],
+      "thr": [
+        163,
+        163
+      ]
+    }
+  }
+}

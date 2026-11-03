@@ -1,0 +1,299 @@
+\documentclass[letterpaper,twocolumn,10pt]{article}
+\usepackage{usenix}
+
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[font=small,skip=3pt]{caption}
+\usepackage{microtype}
+
+% Items still to be confirmed by a teammate; listed in docs/reports/midterm_report_task.md.
+\newcommand{\confirm}[1]{\textcolor{red}{[confirm: #1]}}
+% Status labels of results.
+\newcommand{\final}{\textsc{final}}
+\newcommand{\prelim}{\textsc{preliminary}}
+\newcommand{\notrun}{\textsc{not yet run}}
+\newcommand{\est}[1]{\texttt{#1}}
+
+% Every reported number comes from report/midterm/build_numbers.py.
+\input{generated/numbers.tex}
+
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\date{}
+
+\title{\Large \bf A Search-Free, Self-Rejecting Pipeline for Building\\Concept Probes on Language-Model Activations\\[2pt]\large Midterm report}
+
+\author{
+{\rm Mohammed Balkhair}\\
+KAUST
+\and
+{\rm Turki AlSuhaibani}\\
+KAUST
+\and
+{\rm Saeed Asiri}\\
+KAUST
+}
+
+\maketitle
+
+%-------------------------------------------------------------------------------
+\begin{abstract}
+%-------------------------------------------------------------------------------
+A probe is a small classifier that reads a language model's internal numbers to flag, say, a false or deceptive answer. Cheap, probes serve as a first filter before an expensive judge, including in Google's Gemini. A probe's settings (which processing stage to read, how to compute it, where to set its alarm) are copied or found by trial and error, with no rule for discarding one. It can then look accurate while reacting to answer length, or exceed its promised false-alarm rate.
+We fix every setting in advance or by formula, with checks that can reject a probe or dataset. On Qwen2.5-1.5B, the probe's formula explains ten times more variance than the choice between two nearby stages, but only because the cheapest formula is weak. The formula-based probe stays within 0.012 AUROC of a tuned classifier on 40 persona traits but trails by 0.03--0.08 on two hallucination datasets, so our success criterion fails overall. One check rejects a dataset whose answer length reveals the label; another never misfired in 200 runs on good probes. Larger models are untested.
+\end{abstract}
+
+%-------------------------------------------------------------------------------
+\section{Introduction}
+%-------------------------------------------------------------------------------
+When a language model reads or writes text, it computes long lists of internal numbers, stage by stage (its \emph{layers}). A \emph{probe} is a tiny classifier that looks at those numbers and answers one yes/no question, for example ``is the model's answer false?''. Probes are cheap enough to run on every request, so deployed monitoring systems use them as a first stage and send only what they flag to an expensive model-based judge; work on Gemini reports that such probes informed a deployment for misuse mitigation~\cite{kramar2026gemini}. What goes wrong today is that each probe setting is copied from another model or found by search, and no published pipeline we found says when a probe should be rejected, so a deployed probe can track a shortcut or exceed its stated false-alarm rate without anyone noticing.
+
+Technically, a linear probe scores an activation $x$ as $\beta^\top x$ and fires when the score exceeds a threshold $\theta$. Building one requires a layer, a direction estimator (and its regularization), and $\theta$. We test a pipeline in which each of these is measured from data or fixed once and stated, with no per-concept search, and in which three validity gates can refuse a probe or a dataset. The proposal's success criterion, which we keep unchanged, is that the pipeline comes within about 0.02 AUROC of a tuned logistic-regression baseline with no per-concept search, \emph{and} the gates reject at least one real probe or dataset. A gap above 0.02 against the tuned baseline on any dataset, or gates that never fire, falsifies the claim; the proposal did not split this criterion by dataset type.
+
+The central question is H1: does the direction estimator, rather than the layer, explain most of the difference between weak and strong probes? The proposal stated H1 as a direction but gave no numeric threshold, and we did not record in advance which outcome would surprise us \confirm{whether any member wrote down an H1 prediction before E1 ran on 29 Oct}. The outcome that would have contradicted the proposal is a layer effect as large as the estimator effect. H2 asks whether closed-form regularization matches cross-validated logistic regression, and H3 whether thresholds set on the fitting data, and copied constants, cause hidden damage.
+
+\textbf{Findings so far} (Qwen2.5-1.5B only). H1 holds in the form stated: the estimator explains $\eta^2=\EOneEtaEst$ of AUROC variance against \EOneEtaLayer{} for the layer. But this is driven by the weak mass-mean baseline; among the three stronger estimators the layer explains more (\EtaNoMMLayer{} vs.\ \EtaNoMMEst). The success criterion as written \emph{fails}: it is met on 40 persona concepts but not on TruthfulQA or HaluEval-Dialogue, and limiting it to persona concepts would be a post-hoc narrowing. The gates reject HaluEval-QA and individual weak probes; we measured wrong rejections only for one gate.
+
+%-------------------------------------------------------------------------------
+\section{Motivation}
+%-------------------------------------------------------------------------------
+\textbf{A probe can score near-perfectly on the wrong signal.} HaluEval-QA~\cite{li2023halueval} pairs a right and a hallucinated answer to the same question. One real pair from our data:
+\begin{quote}\small
+\emph{Q:} 750 7th Avenue and 101 Park Avenue, are located in which city?\\
+\emph{Right:} ``New York City''\\
+\emph{Hallucinated:} ``750 7th Avenue and 101 Park Avenue are located in Albany, New York.''
+\end{quote}
+The hallucinated answer is the longer one in \HaluqaLongerShare{} of the \ItemsHaluqa{} items (median \HaluqaMedHall{} against \HaluqaMedRight{} characters). A logistic regression on nine answer-surface features (length, punctuation, digits and the like), with no access to the model, separates the classes at AUROC \SurfHaluqa{}. Our probe on Qwen2.5-1.5B reaches \PipeAucHaluqa{} on the same data. Reported alone, that number would look like a near-perfect hallucination detector; it is mostly a length detector. Namjoo et al.\ independently report the same artifact (HaluEval QA, AUC 0.973 from surface features)~\cite{namjoo2026judging}.
+
+\textbf{Shortcuts can be one character long.} In HaluEval-Dialogue, 1,426 of 10,000 right responses end in whitespace, against 2 hallucinated ones. Since the probe reads the last token, those rows were read on a whitespace token; removing them lowered the mass-mean probe's test AUROC from 0.832 to 0.804 (T12 decision log). Our surface gate gave this dataset only a warning, so the fix came from inspection, not from a gate.
+
+\textbf{Operating points are fragile.} A deception-probe paper notes that ``probing two layers later results in a recall of nearly 0 on both Insider Trading datasets'' at 1\% false positives~\cite{goldowskydill2025deception}, which AUROC alone does not show.
+
+%-------------------------------------------------------------------------------
+\section{Overview}
+%-------------------------------------------------------------------------------
+Figure~\ref{fig:pipeline} shows the pipeline. Every concept is split by item (a prompt with one positive and one negative answer) into three disjoint parts: \emph{fit} (50\%) to estimate $\beta$, \emph{thr} (20\%) to set $\theta$ and run the gates, and \emph{test} (30\%) for reporting only. S1 picks the layer once per model on 6 held-out concepts that never enter results; S5 reports recall at a 2\% target false-positive rate (FPR) together with the FPR achieved on test.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[node distance=3mm, every node/.style={font=\scriptsize, align=center},
+  box/.style={draw, rounded corners=1pt, minimum height=9mm, text width=21mm, inner sep=2pt},
+  gate/.style={box, fill=black!12}, >={Stealth[length=1.6mm]}]
+\node (in) [box, text width=15mm] {model +\\labelled pairs};
+\node (s0) [gate, right=of in] {\textbf{S0 position}\\prompt-only probe\\must be at chance};
+\node (s1) [box, right=of s0] {\textbf{S1 layer}\\swept once per model\\(6 held-out concepts)};
+\node (s2) [box, right=of s1] {\textbf{S2 direction}\\closed form (\est{oas})\\shrinkage by formula};
+\node (s3) [box, right=of s2] {\textbf{S3 threshold}\\98th percentile of\\negatives on \emph{thr}};
+\node (s4) [gate, right=of s3] {\textbf{S4 gates}\\signal, surface,\\random-label};
+\node (s5) [box, right=of s4] {\textbf{S5 operating point}\\recall at 2\% FPR\\+ achieved FPR, \emph{test}};
+\node (rej) [below=6mm of s4, draw, dashed, text width=40mm, inner sep=2pt, fill=white] {rejected, with gate name and statistic};
+\foreach \a/\b in {in/s0,s0/s1,s1/s2,s2/s3,s3/s4,s4/s5} \draw[->] (\a) -- (\b);
+\draw[->, dashed] (s4) -- (rej); \draw[->, dashed] (s0.south) |- (rej.west);
+\end{tikzpicture}
+\caption{The pipeline. Shaded stages can reject a probe or a dataset. The only search is the S1 layer sweep, run once per model on concepts excluded from all results.}
+\label{fig:pipeline}
+\end{figure*}
+
+%-------------------------------------------------------------------------------
+\section{Core idea}
+%-------------------------------------------------------------------------------
+No single ingredient is new: mass-mean directions~\cite{marks2024geometry}, shrinkage covariance estimators~\cite{ledoit2004well,chen2010shrinkage}, held-out thresholds~\cite{goldowskydill2025deception,kramar2026gemini} and control tasks~\cite{hewitt2019control} all exist. Our contribution is the combination, with every constant's source stated, and what the experiments show when the pieces are measured separately.
+
+\textbf{Where each constant comes from.}
+\emph{Layer (S1):} for each layer, fit the two closed-form estimators on the held-out concepts and score AUROC on \emph{thr}; take the lowest layer within 0.005 of the best mean. On Qwen2.5-1.5B this gives layer \SweptMain{} of \BlocksMain{} (best mean at \BestLayerMain{}, a near tie). The ``copied'' comparison layer is 16, at the relative depth (0.57 of the depth) of the reference layer in our preliminary study, fixed before E1.
+\emph{Direction (S2):} $\beta=\hat\Sigma^{-1}(\mu_+-\mu_-)$, with $\hat\Sigma$ the within-class covariance shrunk by Ledoit--Wolf (\est{lw}) or oracle-approximating shrinkage (\est{oas}), whose strength is a closed-form function of the data. \est{oas} beat \est{lw} at every layer on the held-out concepts and became the pipeline's estimator. Baselines: mass-mean $\mu_+-\mu_-$ (\est{mm}); L2 logistic regression tuned per concept over 22 regularization values $\times$ 2 input scalings with 5 item-grouped folds (\est{cvlr}); and logistic regression with $\lambda=\LambdaCopied$ copied from HaluEval-Dialogue (\est{copylr}).
+\emph{Threshold (S3):} $\theta$ is the linearly interpolated 98th percentile of the \emph{thr} negatives' scores (rule \est{pct}); E2 compares three other rules.
+\emph{Gates (S4), cut-offs fixed before any result:} the \emph{signal} gate rejects if \emph{thr} AUROC $<0.65$; the \emph{surface} gate fits a logistic regression on nine answer-surface features and warns at AUROC $\ge0.60$, rejects at $\ge0.90$; the \emph{random-label} gate refits the estimator five times on labels shuffled within items and rejects if the median shuffled AUROC exceeds $0.5+\delta$, $\delta=0.05$. A unit (concept or dataset) is a \emph{true} rejection only if every estimator is rejected in at least 2 of 3 seeds, and a \emph{false} rejection if only one estimator or one seed is.
+
+\textbf{Challenges and how we addressed them.}
+(i) \emph{Label-correlated artifacts} (Section~2): surface gate plus manual audit; trailing whitespace is now stripped from every answer.
+(ii) \emph{Measurement noise near the 0.02 margin}: re-extracting the same rows with a different batch size moves AUROC by up to 0.011 for \est{oas} in layers 10--20 (bf16 noise), half the margin; we measured this floor before any comparison and use paired tests over concepts.
+(iii) \emph{Short concepts}: 3 of 40 MWE files hold fewer than 1,000 items; they use all their rows, and E3 repeats every test without them.
+
+%-------------------------------------------------------------------------------
+\section{Implementation}
+%-------------------------------------------------------------------------------
+\textbf{Model and text.} Qwen2.5-1.5B-Instruct~\cite{qwen2025} (28 blocks, width 1,536, revision \texttt{989aa79}), run in bf16. Text is raw, without a chat template: \texttt{question} + ``\textbackslash n\textbackslash nAnswer:'' + answer (HaluEval adds its knowledge passage). We read the residual stream after each block at the last non-padding token, and store all layers once in float16 HDF5 caches.
+\textbf{Data.} Model-written evaluations (MWE)~\cite{perez2023mwe}: 46 behaviour files, \ItemsMwe{} items and \RowsMwe{} rows (40 result concepts and 6 held-out); TruthfulQA~\cite{lin2022truthfulqa}: \ItemsTqa{} items; HaluEval-Dialogue and -QA~\cite{li2023halueval}: 10,000 items each. All sources are pinned by revision and SHA-256.
+\textbf{Software and compute.} PyTorch 2.14, Transformers 4.46.3, scikit-learn 1.9.1, statsmodels 0.15. Extraction ran on one RTX 3060 Ti (8 GB): the MWE cache took 9.9 min (8.1 GB) and the three other datasets about 11 min (3.8 GB); total GPU time \confirm{total GPU hours, including re-extractions}. Fitting runs on CPU: E1 took 2 h 01 min and the E3 MWE sweep 3 h 46 min. No API calls and no LLM judge were used.
+
+%-------------------------------------------------------------------------------
+\section{Evaluation}
+%-------------------------------------------------------------------------------
+\textbf{Status labels.} \final{}: canonical run (clean git tree, listed seeds) whose acceptance tests pass; \prelim{}: scope incomplete or review pending; \notrun{}: planned only. Nothing is frozen yet (freeze on 29 Nov).
+
+\textbf{Common protocol.} Main model Qwen2.5-1.5B; 3 seeds (11, 22, 33), each giving a different split. The concept is the unit of analysis: seeds are averaged within a concept before paired Wilcoxon signed-rank tests over the 40 concepts, with Holm correction within each family of comparisons. We give effect sizes with 95\% bootstrap intervals over concepts. TruthfulQA and HaluEval-Dialogue count as one concept each, so they get no test, only means and seed SDs. Granularity: MWE \emph{thr} splits hold \NegThrMweMax{} negatives (two short concepts 187 and \NegThrMweMin{}), so an FPR moves in steps of 0.005; TruthfulQA has \NegThrTqa{} \emph{thr} and \NegTestTqa{} test negatives. \emph{Contamination:} all benchmarks predate Qwen2.5, so the model has likely seen them; we have not tested whether memorized items are easier to probe. Splits are item-grouped, the held-out concepts are disjoint from result concepts, and the layer sweep never reads \emph{test}.
+
+\subsection{H1: estimator versus layer (E1, \final)}
+E1 crosses 40 concepts $\times$ \{copied layer 16, swept layer \SweptMain{}\} $\times$ 4 estimators $\times$ 3 seeds (960 probes, $n=1{,}000$ training rows), each with 5 shuffled-label refits as a control. Table~\ref{tab:e1} gives concept-mean test AUROC.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcc}
+\toprule
+Estimator & copied layer 16 & swept layer \SweptMain{} \\
+\midrule
+\est{mm} & \EOneAucCopiedMM{} [\EOneAucLoCopiedMM, \EOneAucHiCopiedMM] & \EOneAucSweptMM{} [\EOneAucLoSweptMM, \EOneAucHiSweptMM] \\
+\est{lw} & \EOneAucCopiedLW{} [\EOneAucLoCopiedLW, \EOneAucHiCopiedLW] & \EOneAucSweptLW{} [\EOneAucLoSweptLW, \EOneAucHiSweptLW] \\
+\est{oas} & \EOneAucCopiedOas{} [\EOneAucLoCopiedOas, \EOneAucHiCopiedOas] & \EOneAucSweptOas{} [\EOneAucLoSweptOas, \EOneAucHiSweptOas] \\
+\est{cvlr} & \EOneAucCopiedCvlr{} [\EOneAucLoCopiedCvlr, \EOneAucHiCopiedCvlr] & \EOneAucSweptCvlr{} [\EOneAucLoSweptCvlr, \EOneAucHiSweptCvlr] \\
+\bottomrule
+\end{tabular}
+\caption{E1 (\final): test AUROC, mean over 40 MWE concepts (seeds averaged), with 95\% bootstrap CI over concepts. Seed SD is $\le$\EOneSeedSdSweptOas{} for the three other estimators and \EOneSeedSdSweptMM{} for \est{mm} at layer \SweptMain{}.}
+\label{tab:e1}
+\end{table}
+
+\textbf{Result.} In a variance decomposition with concept as a blocking factor, the estimator explains $\eta^2=\EOneEtaEst$, the layer \EOneEtaLayer{}, their interaction \EOneEtaInter{}, concept \EOneEtaConcept{} and the residual \EOneEtaResid{}. Between the weakest cell (\est{mm}, copied layer) and the strongest (\est{cvlr}, swept layer) the gap is \EOneGap{} AUROC: changing only the estimator closes \EOneGapEstFrac{} of it, changing only the layer \EOneGapLayerFrac{}. All 10 planned comparisons (6 estimator pairs at layer \SweptMain{}, 4 swept-vs-copied contrasts) are significant after Holm. The shuffled-label control sits at chance: across \EOneShufN{} refits the AUROC ranges from \EOneShufMin{} to \EOneShufMax{} (median \EOneShufMed{}), so the gains are not fitting noise.
+
+\textbf{Interpretation.} H1 is supported on this model and these two layers, but only through the mass-mean baseline. Repeating the decomposition without \est{mm} (a check we added after seeing the results) gives layer \EtaNoMMLayer{}, estimator \EtaNoMMEst{} and concept \EtaNoMMConcept{}: once the direction is whitened or tuned, the choice among \est{lw}, \est{oas} and \est{cvlr} matters less than the layer, and which concept is probed matters most. This is the outcome we find most informative; E5 (\notrun) tests it over more layers. The fractions sum to more than 100\% because the factors interact: the layer adds a median \EOneLayerMedMM{} for \est{mm} but only \EOneLayerMedOas{} for \est{oas}. Two caveats: the layers are close in relative depth (0.57 and 0.64), so E1 does not test a badly chosen layer, and \est{mm} is unstable across seeds (Table~\ref{tab:e1}), so part of its weakness is variance.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_e3_nsweep.pdf}
+\caption{E3: test AUROC against training rows $n$ at layer \SweptMain{} (log scale). MWE: mean over 40 concepts, band = 95\% bootstrap CI over concepts (\final{} runs). TruthfulQA and HaluEval-Dialogue: one concept each, mean over 3 seeds, band = $\pm$1 seed SD (\prelim, no test possible). \est{copylr} is not run on HaluEval-Dialogue, where its $\lambda$ was chosen.}
+\label{fig:e3}
+\end{figure*}
+
+\subsection{Gates in both directions (\prelim)}
+Table~\ref{tab:gates} classifies every rejection at the canonical cut-offs, at layer \SweptMain{}, over 40 MWE concepts and 3 datasets. Gate table v1 is \prelim{} because v2 will use E3's training-size axis in the definition of a true rejection.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+Gate (cut-off) & units & rejected & true & false & warned \\
+\midrule
+signal ($<0.65$) & \GateUnits & \SigRejSixtyFive & \SigTrueSixtyFive & \SigRejSixtyFive & 0 \\
+random-label ($\delta=0.05$) & \GateUnits & \RandRejFive & 0 & \RandFalseFive & 0 \\
+surface ($\ge0.90$) & \SurfUnits & 1 & \SurfTrue & 0 & 1 \\
+\midrule
+\multicolumn{6}{l}{Known-good study (random-label gate, 200 evaluations on 10 probes):} \\
+\multicolumn{6}{l}{\StudyRejFive{} rejected at $\delta=0.05$ (Wilson [\StudyLoFive, \StudyHiFive]); \StudyRejThree{} at $\delta=0.03$ ([\StudyLoThree, \StudyHiThree])} \\
+\bottomrule
+\end{tabular}
+\caption{Gate decisions (\prelim, gate table v1). A unit is an MWE concept or a dataset (plus pooled MWE for the surface gate). ``True'': every estimator rejected in $\ge$2 of 3 seeds; ``false'': one estimator or one seed only.}
+\label{tab:gates}
+\end{table}
+
+\textbf{Firing on bad inputs.} The surface gate rejects HaluEval-QA on all three seeds (surface AUROC \SurfHaluqa{}); the proposal predicted this, and the dataset is excluded from every experiment. HaluEval-Dialogue is warned (\SurfHalud), TruthfulQA passes (\SurfTqa), and every MWE concept scores exactly \SurfMwe{}, because MWE answers are ``(A)''/``(B)'' and carry no surface signal.
+
+\textbf{Wrong rejections of good probes.} By the rule fixed in our plan, the 10 known-good concepts are those with the highest E1 test AUROC under \est{oas}; we committed the list to git \emph{before} running the study. We then ran the random-label gate 20 more times on each concept's probe (\est{oas}, $n=1{,}000$, seed 11) with fresh shuffles: 200 gate evaluations on 10 probes. It rejected none of them at the canonical $\delta$; per concept, the median of the 20 gate statistics lay between \StudyMedMin{} and \StudyMedMax{}, and the largest single statistic was \StudyMaxMedian{} (cut-off 0.55). A stricter $\delta=0.03$ would wrongly reject about 3\%. At the canonical cut-offs, every signal or random-label rejection on MWE is a single \est{mm} probe on one seed, so all are false at the concept level: the gates remove individual weak probes (\est{mm} AUROC 0.60--0.64 on \emph{thr}) while the concept survives under the other estimators. At the copied layer the signal gate rejects \SigRejCopied{} concepts, all false or mixed.
+
+\textbf{What this does not show.} The 200 evaluations share 10 probes, so the Wilson interval, which treats them as independent, overstates precision; and the study covers only \est{oas} at $n=1{,}000$, where misfires are least likely (the one canonical misfire was an \est{mm} probe). The signal and surface gates have no known-good study. We have no input that is known to be bad at the probe level (a concept the model does not represent), so the gates' sensitivity is shown only by one planted dataset, HaluEval-QA. The surface gate missed the whitespace artifact of Section~2. All three gates are correlational; none tests whether the direction is used by the model (see Discussion).
+
+\subsection{H2: closed form against tuned regression (E3)}
+E3 (MWE \final; TruthfulQA and HaluEval-Dialogue \prelim) varies the training size $n\in\{50,100,250,500,1000\}$ (TruthfulQA: up to all 818 fit rows) for 5 estimators and 3 seeds at layer \SweptMain{} (3,135 settings). Figure~\ref{fig:e3} shows test AUROC. Our pre-stated rule calls \est{oas} a \emph{match} if $|$mean difference$|\le0.02$ and Holm $p\ge0.05$, and \emph{trailing} if the difference is below $-0.02$ with $p<0.05$.
+
+
+\textbf{Persona concepts: the criterion is met.} On MWE, \est{oas} minus \est{cvlr} is \EThreeMweDiffFifty{} at $n=50$ (Holm $p=\EThreeMwePFifty$, a \emph{match}) and at most \EThreeMweMaxAbsDiff{} in absolute value at any $n$; at $n\ge100$ the gap (\EThreeMweDiffThousand{} at $n=1{,}000$) is inside the margin but significant, so the rule says \emph{inconclusive}, not trailing. Removing the 3 short concepts changes no class. Means hide spread: at $n=1{,}000$ in E1, \PerConceptWithin{} concepts are within 0.02 of \est{cvlr}, but \PerConceptBelow{} trail by more, the worst by \PerConceptWorst{} (\PerConceptWorstName).
+
+\textbf{Hallucination datasets: the criterion fails.} \est{oas} trails \est{cvlr} at every $n$ and in every seed: by \EThreeDiffTqaThousand{} $\pm$ \EThreeDiffSdTqaThousand{} on TruthfulQA at $n=818$ and by \EThreeDiffHaludThousand{} $\pm$ \EThreeDiffSdHaludThousand{} on HaluEval-Dialogue at $n=1{,}000$, where the gap grows from \EThreeDiffHaludFifty{} at $n=50$. At the operating point the difference is larger: at a 2\% target, \est{oas} recalls \EThreeRecHaludOasThousand{} of hallucinations on HaluEval-Dialogue (achieved FPR \EThreeFprHaludOasThousand) against \EThreeRecHaludCvlrThousand{} for \est{cvlr} (FPR \EThreeFprHaludCvlrThousand). On MWE the two recall \EThreeRecMweOasThousand{} and \EThreeRecMweCvlrThousand{} (FPR \EThreeFprMweOasThousand{} and \EThreeFprMweCvlrThousand).
+
+\textbf{Interpretation.} H2 holds where the signal is a clean mean shift (persona answers differ by one token, ``(A)'' vs.\ ``(B)''), and fails for hallucination, with one concept per dataset and no statistical test. The growing gap on HaluEval-Dialogue is the opposite of what a pure covariance-estimation explanation predicts~\cite{lee2026meanshift}, since more data should help the shrinkage estimate; we treat this as a hypothesis for E4--E6, not a finding. On cost, \est{cvlr} is faster than \est{oas} on MWE at $n\le100$ but \EThreeRatioMweThousand$\times$ slower at $n=1{,}000$.
+
+\subsection{H3: thresholds and copied constants (E2, E3; sanity check)}
+H3 is close to guaranteed by statistics, so we use it to check the machinery and to measure sizes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_e2_trap.pdf}
+\caption{E2 (\final): achieved test FPR of the 480 swept-layer E1 probes, rule \est{pct}, with $\theta$ set on the separate \emph{thr} split or on the fitting rows. Mean over 40 concepts with 95\% bootstrap CI.}
+\label{fig:e2}
+\end{figure}
+
+\textbf{Threshold on the fitting data (E2, \final).} Reusing the 960 E1 probes without refitting, we set $\theta$ either on \emph{thr} or on the fitting rows (Figure~\ref{fig:e2}). On \emph{thr}, the median achieved FPR is \ETwoMedThrMMPct--\ETwoMedThrOasPct{} for all four estimators, which passes the acceptance test of $0.02\pm0.01$. This sits above 0.02 by design: with 200 negatives the interpolated 98th percentile has an expected FPR of about 0.025 on new data. Per concept, \ETwoMissMMPct--\ETwoMissCvlrPct{} of 40 concepts fall outside $0.02\pm0.01$, almost all above. On the fitting rows, the mean FPR rises \ETwoInflLWPct$\times$ for \est{lw} (to \ETwoMeanFitLWPct) and \ETwoInflOasPct$\times$ for \est{oas}, \ETwoInflCvlrPct$\times$ for \est{cvlr}, and not at all for \est{mm} (Holm $p$ for the three increases $\le\ETwoTrapPCvlr$). Recall rises too (\est{lw}: \ETwoRecThrLWPct{} to \ETwoRecFitLWPct), so a recall-only report would favour the wrong threshold. The ordering follows how much each estimator overfits its own training rows, not its test AUROC. The Gaussian rule (\est{gauss}) misses the target because probe scores are skewed and heavy-tailed (its code was checked first).
+
+\textbf{Copied constants.} Copying the layer costs a median \EOneLayerMedCvlr{} (\est{cvlr}) to \EOneLayerMedMM{} (\est{mm}) AUROC (E1). Copying $\lambda$ from HaluEval-Dialogue costs \EThreeCostFifty{} [\EThreeCostLoFifty, \EThreeCostHiFifty] on MWE at $n=50$ and \EThreeCostThousand{} at $n=1{,}000$, and nothing on TruthfulQA (\EThreeCostTqaThousand{} at $n=818$); $\lambda$ is \prelim{} until its review.
+
+\subsection{Not yet run}
+E4 (model sizes 0.5B, 1.5B, 7B), E5 (layer sweeps across datasets and models beyond the S1 sweeps), E6 (transfer between datasets) and any causal check are \notrun. Every conclusion above is from one 1.5B model.
+
+%-------------------------------------------------------------------------------
+\section{Related Work}
+%-------------------------------------------------------------------------------
+\textbf{Cheap versus tuned probes.} The closest work, Lee et al.~\cite{lee2026meanshift}, compares estimators for hallucination detection on three 7--8B models (including Qwen2.5-7B): a 1-D mean-shift probe reaches 0.834 AUROC, shrinkage LDA 0.920 and L2 logistic regression 0.952, at $C=0.001$, the best value of their own sweep. Our hallucination results show the same ordering. We differ in testing persona concepts, where the closed form matches; in varying $n$; in reporting the operating point; and in rejecting probes. Marks and Tegmark introduced the mass-mean probe and relate it to LDA~\cite{marks2024geometry}. Classical theory predicts that generative estimators win with little data and lose with much~\cite{ng2001discriminative}; on hallucination we see only the second half (\est{oas} trails at every $n$).
+
+\textbf{Probes as monitors.} Goldowsky-Dill et al.\ use L2 logistic regression with $\lambda=10$, described as ``a reasonable compromise'', at layer 22 of 80, and set $\theta$ at 1\% FPR on control data~\cite{goldowskydill2025deception}. Kram\'ar et al.\ build production probes for Gemini and pair them with prompted classifiers~\cite{kramar2026gemini}. Neither measures how much a copied constant costs, nor what FPR the threshold achieves on new data compared with its target; E2 and E3 measure both.
+
+\textbf{Validity of probes.} Control tasks show that a probe can fit random labels~\cite{hewitt2019control}; our random-label gate applies this per probe with a fixed cut-off. Surface-feature leakage in truthfulness benchmarks~\cite{namjoo2026judging} and probes that detect task format rather than the intended property~\cite{sahoo2026format} motivate the surface gate. See~\cite{belinkov2022probing} for a review.
+
+\textbf{The training-free end of ``search-free''.} The logit lens~\cite{nostalgebraist2020logitlens} and tuned lens~\cite{belrose2023tuned} map intermediate states to the vocabulary. Patchscopes~\cite{ghandeharioun2024patchscopes} and SelfIE~\cite{chen2024selfie} patch a hidden state into a prompt and let the model describe it in text, without training; LatentQA trains a decoder to answer questions about activations~\cite{pan2024latentqa}. These methods need no labelled data at all, but they output text, not a calibrated yes/no decision, and report no false-positive rate. They are the natural source of the semantic check our gates lack. Semantic entropy probes~\cite{kossen2024sep} train linear probes to predict a sampling-based uncertainty measure for cheap hallucination detection; they target a different label and do not report achieved FPR. Namjoo et al.\ clean benchmarks of surface leakage~\cite{namjoo2026judging}; we instead gate each probe and dataset at use time.
+
+%-------------------------------------------------------------------------------
+\section{Discussion}
+%-------------------------------------------------------------------------------
+\textbf{Limitations.} (1) One model and two adjacent layers; H1 may not hold at 7B or for a badly chosen layer. (2) Hallucination evidence rests on two single-concept datasets, so the H2 failure there has no test. (3) MWE persona AUROCs near 0.98 leave little room, which can hide estimator differences. (4) The mean achieved FPR is \ETwoMeanThrMMPct--\ETwoMeanThrLWPct{} for a 0.02 target; a Neyman--Pearson order-statistic threshold~\cite{tong2018neyman} would make the bound a guarantee. (5) The gates are correlational, the surface gate missed a one-character artifact, and their sensitivity rests on one planted dataset. (6) No chat template is applied; probes on chat-formatted text may behave differently. (7) Benchmarks were likely in the model's training data; we have not checked for effects of this. (8) Our ``match'' rule is not an equivalence test: a non-significant difference is not evidence of equality, and a bootstrap interval inside $\pm0.02$ would be stronger. (9) The whitespace fix was diagnosed with a test-split AUROC, a look at test data during a data decision.
+
+A causal check (steer with $\beta$, or patch into a Patchscope prompt) would test whether a direction is used, not merely readable; the plan schedules a pilot.
+
+%-------------------------------------------------------------------------------
+\section{Conclusion}
+%-------------------------------------------------------------------------------
+On one model, the proposal's success criterion fails as written: the closed-form probe is within 0.02 AUROC of tuned regression on persona concepts but not on the two hallucination datasets. The estimator effect behind H1 comes from the weak baseline; among strong estimators the layer matters more. Thresholds set on a separate split keep the achieved FPR near, but slightly above, its target, and the gates fire on a planted dataset and rarely misfire in the one setting we tested. The remaining work tests these findings on larger models, more layers and transfer.
+
+%-------------------------------------------------------------------------------
+\section*{Changes since the proposal}
+%-------------------------------------------------------------------------------
+\textbf{Responses to feedback.}
+(1) \emph{Plain opening:} done; the abstract and Introduction now open without jargon.
+(2) \emph{Contribution and H1:} done in part; we now present the combination as the contribution and lead with H1, but no prediction for H1 was recorded before E1 ran.
+(3) \emph{Gates in both directions:} partly done: every rejection is classified as true or false, and the random-label gate was re-run 200 times on 10 good probes with no misfire; the signal and surface gates lack a known-good study, and the study covers one estimator and one $n$.
+(4) \emph{Causal or semantic check:} not done; no steering or Patchscope code exists yet. A pilot is scheduled; the ``two layers later'' question is folded into E5.
+(5) \emph{E4 size vs.\ quantization:} partly done. We dropped 4-bit: Qwen2.5-7B is planned in bf16 with CPU offload, but extraction has not started, and Ibex has not been used \confirm{Ibex access and whether 7B will run there in fp16}. Storage is corrected: Qwen2.5-1.5B's four full caches take 11.9 GB (MWE alone 8.1 GB, all 29 layers), and the 7B MWE cache with all layers is estimated at 18.9 GB, in line with the feedback's 16 GB, not ``about 4 GB per model''.
+(6) \emph{Timeline:} the midterm presentation was cancelled; the last two weeks are kept for the report.
+
+\textbf{Other changes.} TinyLlama is for development only; Qwen2.5-0.5B is E4's third size; Llama-3.1-8B joins E5. MWE has 46 files (40 result, 6 held-out); 3 hold fewer than 1,000 items, so ``40 $\times$ 1,000 pairs'' becomes \ItemsMwe{} items. TruthfulQA's fit split holds 818 rows ($n=818$ in E3). We use 3 seeds, not 3--10 (10 planned for E6). E3 ran a week early; 7B extraction slipped.
+\textbf{Harder than expected:} label artifacts hidden in data formatting; extraction noise as large as half the decision margin; non-Gaussian probe scores; and keeping run outputs consistent across three machines.
+
+%-------------------------------------------------------------------------------
+\section*{Project status and plan}
+\label{sec:plan}
+%-------------------------------------------------------------------------------
+\textbf{Status against the proposal's weekly plan.} Weeks 6--10 are done (data, splits, S0 at 0.500 on all 46 concepts for both Qwen models, estimators, thresholds, gates, layer sweeps, E1, E2, gate table v1, E3) except the start of 7B extraction; Turki's E1--E3 interpretation is pending.
+
+\textbf{Remaining work} (owner; estimate from measured runtimes where they exist):
+\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\item \emph{Rest of this week (to 8 Nov):} review $\lambda=30$ and write the H1--H3 paragraphs (TA, 1 day); start Qwen2.5-7B extraction (MB; planned 2--5 h of offloaded GPU time per MWE cache).
+\item \emph{Week of 9 Nov:} E5 dataset axis on 1.5B (MB; S1 took 30 min of CPU on 1.5B); E1 on Qwen2.5-0.5B for E4 (MB; about 2 h, like E1); causal pilot that steers with \est{oas} directions of 2 known-good concepts (\confirm{owner and whether the team commits to it}; 3 days).
+\item \emph{Week of 16 Nov:} E4 on 7B (MB; E1 took 2 h on 1.5B and a closed-form fit is about 4$\times$ slower at the 7B width, so one overnight run); E5 model axis (MB, 1 day); gate table v2 with E3's $n$ axis and known-good studies for all gates, all estimators and small $n$ (SA, 3 days).
+\item \emph{Week of 23 Nov:} E6 transfer with 10 seeds (MB, TA, 2 days); freeze the results file on 29 Nov (MB). If E6 is late, it is dropped and the freeze goes ahead.
+\item \emph{Week of 30 Nov:} figures from the frozen file (TA); report draft, limitations and data sections (all; SA limitations); \texttt{HOW\_TO\_REPRODUCE.md} with the commands for the headline E1 result (SA, 1 day).
+\item \emph{1--6 Dec:} slides and a dry run (all, 2 days). \emph{7 Dec} final presentation; \emph{8--10 Dec} final edits; \emph{10 Dec} final report.
+\end{itemize}
+\textbf{Priority and risk.} The crucial items are E5 and the freeze; E4's 7B run and E6 are cut first, as the proposal stated. The riskiest task is 7B extraction on an 8 GB GPU with CPU offload. Fallback: E4 reports two sizes (0.5B and 1.5B) and says so.
+
+%-------------------------------------------------------------------------------
+\section*{Group members}
+%-------------------------------------------------------------------------------
+\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\item \textbf{Mohammed Balkhair} (218819): repository and CI, extraction, closed-form estimators, pipeline runner, layer sweeps, the whitespace finding, E1 and E3 runs, literature review. Next: 7B/8B extraction, E4--E6, freeze, method and results.
+\item \textbf{Turki AlSuhaibani} (224819): threshold rules, metrics, logistic baselines, statistics module. Next: E1--E3 interpretation, final figures, related work.
+\item \textbf{Saeed Asiri} (218833): data and manifests, splits and S0, the three gates, E2, gate table v1, this report. Next: gate table v2, limitations and data sections, reproduction guide.
+\end{itemize}
+Contributions are taken from task reports and git history \confirm{each member's agreement with this list}.
+
+%-------------------------------------------------------------------------------
+\section*{AI-use disclosure}
+%-------------------------------------------------------------------------------
+All three members used Anthropic's Claude (Claude Opus 5.5; early on Claude Opus 5 and Sonnet 5) in the Claude Code tool to write and test code, run analyses and draft task reports; git records it as co-author on commits by all three. Claude Opus 5.5 drafted this report from Saeed Asiri's instructions; every number comes from a script over stored results, and citations were checked against their sources. Details: Appendix~\ref{app:ai}. The team reviewed the text \confirm{each member's review of the final text}.
+
+\bibliographystyle{plain}
+\bibliography{main}
+
+\appendix
+\section{AI-use details}
+\label{app:ai}
+\textbf{Models and tools.} Claude Opus 5.5 (and, early on, Claude Opus 5 and Claude Sonnet 5) in Claude Code. Where applied: implementation of tasks T01--T17 from the written task cards in \texttt{docs/IMPLEMENTATION\_PLAN.md}; tests; task reports in \texttt{docs/Tasks/}; analysis drafts in \texttt{docs/analysis/}; this report. Use for the proposal, the implementation plan and the literature review: \confirm{MB and TA to state which tools were used there}.
+
+\textbf{Representative prompts} (verbatim excerpts, typing errors kept). Task work (SA, T15): ``[...] this is the plan of the project implemnt the this task before doing anything pull the repo and make sure it is up to date and after that write a report of the task''. Task work (SA, T16): ``now this this task please make sure the repo is up to date and write the report after finish''. This report: ``Never invent or estimate a result. Every number, count, model name, version, seed count, runtime and cost must trace to a file in this repo.'' and ``Label each result FINAL, PRELIMINARY, or NOT YET RUN.'' Prompts used by MB and TA: \confirm{MB and TA to supply one representative prompt each}.
+
+\end{document}
