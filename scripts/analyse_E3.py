@@ -38,6 +38,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.ticker import NullFormatter
 import pandas as pd
 
 from probepipe.config.loader import load_config, repo_root
@@ -256,6 +257,7 @@ def plot(path: Path, table: pd.DataFrame, plans) -> None:
             axis.fill_between(by_estimator["n"], by_estimator["low"], by_estimator["high"], color=color, alpha=0.15)
         axis.set_xscale("log")
         axis.set_xticks(list(plans[dataset].n_grid), [str(n) for n in plans[dataset].n_grid])
+        axis.xaxis.set_minor_formatter(NullFormatter())
         axis.set_xlabel("n training rows")
         axis.set_title(f"{dataset} ({rows['band'].iloc[0]})", fontsize="medium")
         axis.grid(alpha=0.3)
@@ -331,6 +333,7 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     plot(root / FIGURE, curve, plans)
+    sys.stdout.reconfigure(encoding="utf-8")
     print(out.read_text(encoding="utf-8"))
     print(f"wrote {TABLES}\nwrote {FIGURE}")
     if problems:
