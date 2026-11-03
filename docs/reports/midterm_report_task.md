@@ -60,21 +60,18 @@ No result comes from an unmerged branch.
 | Causal / Patchscope check (feedback) | no code in the repo | Changes, Evaluation §6.5 |
 | HaluEval-D surface artifact | trailing-whitespace artifact found by inspection (T12); the gate only warned | Motivation, Gates, Discussion |
 
-## 4. `\confirm` items (8), by teammate
+## 4. `\confirm` items (3 left), by teammate
 
-**All three members:**
-- whether anyone wrote down an H1 prediction before E1 ran (29 Oct);
-- each member's agreement with the contributions list;
-- each member's review of the final text.
+Resolved by SA on 2026-11-03:
+- **No H1 prediction was recorded.** The report says so.
+- **GPU time is taken from the task reports:** about 26 min of logged extraction, with a few small runs untimed.
+- **No 7B run, and Ibex not used.**
+- **All three members used Claude Opus 5.5.**
 
-**MB:**
-- total GPU hours, including re-extractions;
-- Ibex access, and whether 7B will run there in fp16;
-- which AI tools were used for the proposal, the plan and the literature review (with TA);
-- one representative prompt (with TA).
-
-**The team:**
-- the owner of the causal pilot (steering with `oas` directions), and whether the team commits to it.
+Still open:
+- **All three members:** agreement with the contributions list.
+- **All three members:** each member's review of the final text.
+- **The team:** the owner of the causal pilot (steering with `oas` directions), and whether the team commits to it.
 
 The `\confirm` macro prints in red. Remove each one once it is answered.
 
@@ -139,7 +136,7 @@ Rejected or deferred, with reasons:
 5. **The achieved FPR is systematically above target** (mean 0.026–0.028 for 0.02), and 12–16 of 40 concepts fall outside ±0.01.
 6. **No causal or semantic check.** Feedback 4 is not done.
 7. **7B extraction has not started**, Ibex is unconfirmed, and E4–E6 are not run.
-8. **Eight `\confirm` items remain** in red.
+8. **Three `\confirm` items remain** in red.
 9. **The whitespace fix used a test-split AUROC in its diagnosis.**
 
 ## 7. Rebuild commands

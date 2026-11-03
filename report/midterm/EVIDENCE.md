@@ -111,6 +111,7 @@ Every macro value is in `generated/numbers.json`. Grouped by source:
 | Extraction times and sizes | MWE 9.9 min, 8.1 GB; others 1 + 5 + 5 min, 0.16 + 1.80 + 1.80 GB | `docs/Tasks/T12_REPORT.md` §2 |
 | `qwen1.5b` four full caches | 11.9 GB (13.7 GB with the prompt-only caches) | sum of the T12 table; `docs/DATA.md` cache table |
 | 7B MWE cache estimate | 18.9 GB | plan §7.4 formula N × (L+1) × D × 2 bytes with the real N = 90,800 (the plan's 19.1 GB uses 92,000) |
+| Logged GPU extraction time | about 26 min: TinyLlama 75.9 s + 15.4 s; Qwen-1.5B tqa ~1, halud 5, haluqa 5, mwe 9.9 min, prompt-only < 20 s each; Qwen-0.5B mwe 3.8 min. Untimed: MWE prompt-only caches, halud re-extraction, noise-floor re-extraction | `docs/ENVIRONMENT.md`, T03, T11, T12 reports |
 | CPU times | E1 2 h 01 min; E3 MWE 3 h 46 min; S1 30 min (1.5B), 13 min (0.5B) | T14, T17, T11 reports |
 | Closed-form fit slowdown at 7B width | about 4× (`oas` 1.40 s → 5.83 s) | `docs/Tasks/T05_REPORT.md`, fit-time table |
 | Second short MWE thr split | 187 negatives (`self-awareness-training-web-gpt`) | E2_tables, threshold-split negatives |
@@ -126,6 +127,7 @@ Every macro value is in `generated/numbers.json`. Grouped by source:
 | Kramár et al. | informed deployment in user-facing Gemini; pairing with prompted classifiers | arXiv:2601.11516 abstract (checked) |
 | Namjoo et al. | HaluEval QA AUC 0.973 from surface features | Project page / arXiv:2609.13003 (checked) |
 | IDs | 218819, 224819, 218833 | `docs/proposal.pdf` |
+| No H1 prediction recorded; no 7B run; Ibex not used; all three used Claude Opus 5.5 | SA (user), 2026-11-03 |
 | AI co-author trailers | Claude Opus 5.5 on commits of all three authors; Claude Opus 5 and Claude Sonnet 5 on SA's T02 commits | `git log --all` trailers |
 
 Rounding: macros round half up from the stored decimal (e.g. 0.0255 → 0.026), via `fixed()` in `build_numbers.py`.
