@@ -37,7 +37,7 @@
 | Marks & Tegmark [8]; Ng & Jordan [15]; Bickel & Levina [16] | Theory: LDA = LR under Gaussian data; generative classifiers converge fast but plateau lower; plain Fisher LDA fails when p ≫ n | — | Explains our result: parity at small n on persona, and LR pulling ahead as n grows on hallucination. |
 
 **Trustworthiness: we report more than anyone else.**
-- No prior probe paper reports achieved FPR against its target, calibration compared across estimators, or a gate that can reject a probe. The monitoring papers [4, 21, 22, 25–27] report AUROC or recall at a threshold and stop there.
+- No prior probe paper reports achieved FPR against its target, how much a threshold set on the fitting data inflates FPR for each estimator (our E2), or a gate that can reject a probe. The monitoring papers [4, 21, 22, 25–27] report AUROC or recall at a threshold and stop there.
 - Others either sweep the constants [3, 5] or copy them without measuring the cost (Lee: C = 0.001 [1]; Apollo: λ = 10 [4]; RepBench: C = 0.1 [2]).
 - Our measured copied-λ cost (≤ 0.031) is the same order as the AutoML benchmark for not tuning glmnet λ, 0.021 AUC [12].
 
@@ -54,7 +54,7 @@
 - **Hallucination is two single-concept datasets,** so the "fails on hallucination" half has no statistical test. HaluEval and TruthfulQA also have length shortcuts [19], and hallucination probes transfer poorly [20, 30].
 - **The persona AUROC is ~0.98:** a ceiling that hides gaps between estimators.
 - **Our achieved FPR overshoots the 0.02 target by 20–40%.** A Neyman-Pearson order-statistic threshold [23] would make it a guarantee.
-- **The calibration trap (E2) needs a temperature or Platt check [24]** to show whether one recalibration parameter removes it.
+- **E2 is about thresholds, not probability calibration:** the ×8–13 is achieved-FPR inflation when θ is set on the fitting data. The plan's fix (θ on the separate `thr` split, plus the `platt` rule [24]) is already in place; no extra recalibration study is needed.
 - **One model.** E4 (T19, model size) and E6 (T21, transfer) in the plan cover this.
 
 ## References (30 most related)
@@ -89,7 +89,7 @@
 21. Kramár et al., "Building Production-Ready Probes for Gemini", 2026. https://arxiv.org/abs/2601.11516
 22. Makelov et al., "Training activation classifiers for safety and alignment", OpenAI Alignment blog, 2026. https://alignment.openai.com/training-activation-classifiers
 23. Tong, Feng & Li, "Neyman-Pearson classification algorithms and NP receiver operating characteristics", Science Advances 2018. https://pmc.ncbi.nlm.nih.gov/articles/PMC5804623
-24. Guo, Pleiss, Sun & Weinberger, "On Calibration of Modern Neural Networks", ICML 2017. https://arxiv.org/abs/1706.04599
+24. Platt, "Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods", Advances in Large Margin Classifiers, 1999. https://www.researchgate.net/publication/2594015
 25. McKenzie et al., "Detecting High-Stakes Interactions with Activation Probes", 2025. https://arxiv.org/abs/2506.10805
 26. Anthropic, "Simple probes can catch sleeper agents", 2024. https://www.anthropic.com/research/probes-catch-sleeper-agents
 27. Anthropic, "Cost-effective constitutional classifiers via representation re-use", 2025. https://alignment.anthropic.com/2025/cheap-monitors/
