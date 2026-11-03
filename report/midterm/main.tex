@@ -243,16 +243,11 @@ On one model, the proposal's success criterion fails as written: the closed-form
 %-------------------------------------------------------------------------------
 \section*{Changes since the proposal}
 %-------------------------------------------------------------------------------
-\textbf{Responses to feedback.}
-(1) \emph{Plain opening:} done; the abstract and Introduction now open without jargon.
-(2) \emph{Contribution and H1:} done in part; we now present the combination as the contribution and lead with H1, but no prediction for H1 was recorded before E1 ran.
-(3) \emph{Gates in both directions:} partly done: every rejection is classified as true or false, and the random-label gate was re-run 200 times on 10 good probes with no misfire; the signal and surface gates lack a known-good study, and the study covers one estimator and one $n$.
-(4) \emph{Causal or semantic check:} not done; no steering or Patchscope code exists yet. A pilot is scheduled; the ``two layers later'' question is folded into E5.
-(5) \emph{E4 size vs.\ quantization:} partly done. We dropped 4-bit: Qwen2.5-7B is planned in bf16 with CPU offload, but no 7B model has been run yet and Ibex has not been used. Storage is corrected: Qwen2.5-1.5B's four full caches take 11.9 GB (MWE alone 8.1 GB, all 29 layers), and the 7B MWE cache with all layers is estimated at 18.9 GB, in line with the feedback's 16 GB, not ``about 4 GB per model''.
-(6) \emph{Timeline:} the midterm presentation was cancelled; the last two weeks are kept for the report.
+\textbf{Responses to feedback.} The abstract and the Introduction now open with a plain description of what a probe is, who uses it and what goes wrong. As suggested, we present the combination and its measured behaviour as the contribution and place H1 first, although no prediction for H1 was recorded before E1 ran. Gate validation in both directions is partly addressed: every rejection is classified as true or false, and the random-label gate made no false rejection in 200 evaluations on 10 good probes, but the other two gates lack such a study. A causal or semantic check has not been started; a steering pilot is scheduled, and the ``two layers later'' question is folded into E5. To separate model size from quantization, we dropped 4-bit and plan Qwen2.5-7B in bf16 with CPU offload; no 7B model has been run yet and Ibex has not been used. The storage estimate is corrected: the Qwen2.5-1.5B caches occupy 11.9 GB, and the all-layer 7B MWE cache is estimated at 18.9 GB, close to the feedback's 16 GB rather than the proposal's 4 GB. The midterm presentation was cancelled, and the last two weeks are reserved for the report.
 
-\textbf{Other changes.} TinyLlama is for development only; Qwen2.5-0.5B is E4's third size; Llama-3.1-8B joins E5. MWE has 46 files (40 result, 6 held-out); 3 hold fewer than 1,000 items, so ``40 $\times$ 1,000 pairs'' becomes \ItemsMwe{} items. TruthfulQA's fit split holds 818 rows ($n=818$ in E3). We use 3 seeds, not 3--10 (10 planned for E6). E3 ran a week early; 7B extraction slipped.
-\textbf{Harder than expected:} label artifacts hidden in data formatting; extraction noise as large as half the decision margin; non-Gaussian probe scores; and keeping run outputs consistent across three machines.
+\textbf{Other changes.} TinyLlama is used only for development, Qwen2.5-0.5B is the third size in E4, and Llama-3.1-8B is added to E5. MWE has 46 files (40 result concepts, 6 held out); three hold fewer than 1,000 items, so ``40 $\times$ 1,000 pairs'' is corrected to \ItemsMwe{} items. TruthfulQA's fit split holds 818 rows, the largest $n$ for it in E3. We use 3 seeds rather than 3--10 (10 planned for E6). E3 finished a week early; 7B extraction has slipped.
+
+\textbf{Lessons.} Harder than expected were label artifacts hidden in data formatting, extraction noise as large as half the decision margin, non-Gaussian probe scores, and keeping run outputs consistent across three machines.
 
 %-------------------------------------------------------------------------------
 \section*{Project status and plan}
