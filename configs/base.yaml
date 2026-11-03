@@ -1095,6 +1095,87 @@ experiment_plans:
     - oas
     - cvlr
     - copylr
+  E3_mwe:
+    experiment: E3
+    task_id: T17
+    model: qwen1.5b
+    dataset: mwe
+    n_grid:
+    - 50
+    - 100
+    - 250
+    - 500
+    - 1000
+    threshold_rule: pct
+    threshold_split: thr
+    objective: target_fpr
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    - copylr
+    layer_rules:
+    - swept
+    seeds:
+    - 11
+    - 22
+    - 33
+    shuffle_repetitions: 5
+  E3_tqa:
+    experiment: E3
+    task_id: T17
+    model: qwen1.5b
+    dataset: tqa
+    n_grid:
+    - 50
+    - 100
+    - 250
+    - 500
+    - 818
+    threshold_rule: pct
+    threshold_split: thr
+    objective: target_fpr
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    - copylr
+    layer_rules:
+    - swept
+    seeds:
+    - 11
+    - 22
+    - 33
+    shuffle_repetitions: 5
+  E3_halud:
+    experiment: E3
+    task_id: T17
+    model: qwen1.5b
+    dataset: halud
+    n_grid:
+    - 50
+    - 100
+    - 250
+    - 500
+    - 1000
+    threshold_rule: pct
+    threshold_split: thr
+    objective: target_fpr
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    - copylr
+    layer_rules:
+    - swept
+    seeds:
+    - 11
+    - 22
+    - 33
+    shuffle_repetitions: 5
   E4:
     task_id: T21
     models:

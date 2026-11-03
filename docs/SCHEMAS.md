@@ -454,6 +454,42 @@ experiment_plans.E3.task_id
 experiment_plans.E3.n_grid
 experiment_plans.E3.tqa_full_fit_rows
 experiment_plans.E3.estimators
+experiment_plans.E3_mwe.experiment
+experiment_plans.E3_mwe.task_id
+experiment_plans.E3_mwe.model
+experiment_plans.E3_mwe.dataset
+experiment_plans.E3_mwe.n_grid
+experiment_plans.E3_mwe.threshold_rule
+experiment_plans.E3_mwe.threshold_split
+experiment_plans.E3_mwe.objective
+experiment_plans.E3_mwe.estimators
+experiment_plans.E3_mwe.layer_rules
+experiment_plans.E3_mwe.seeds
+experiment_plans.E3_mwe.shuffle_repetitions
+experiment_plans.E3_tqa.experiment
+experiment_plans.E3_tqa.task_id
+experiment_plans.E3_tqa.model
+experiment_plans.E3_tqa.dataset
+experiment_plans.E3_tqa.n_grid
+experiment_plans.E3_tqa.threshold_rule
+experiment_plans.E3_tqa.threshold_split
+experiment_plans.E3_tqa.objective
+experiment_plans.E3_tqa.estimators
+experiment_plans.E3_tqa.layer_rules
+experiment_plans.E3_tqa.seeds
+experiment_plans.E3_tqa.shuffle_repetitions
+experiment_plans.E3_halud.experiment
+experiment_plans.E3_halud.task_id
+experiment_plans.E3_halud.model
+experiment_plans.E3_halud.dataset
+experiment_plans.E3_halud.n_grid
+experiment_plans.E3_halud.threshold_rule
+experiment_plans.E3_halud.threshold_split
+experiment_plans.E3_halud.objective
+experiment_plans.E3_halud.estimators
+experiment_plans.E3_halud.layer_rules
+experiment_plans.E3_halud.seeds
+experiment_plans.E3_halud.shuffle_repetitions
 experiment_plans.E4.task_id
 experiment_plans.E4.models
 experiment_plans.E4.shuffle_repetitions_qwen0.5b
@@ -705,6 +741,19 @@ Surface rows use the placeholders of `gates.placeholders`: `model = "none"`, `es
 | `run_id` | string | the S1 run whose metrics produced the entry |
 
 `scripts/check_layer_choice.py` re-derives every entry from its run's metrics with separate code (T11 acceptance test (d)).
+
+`lambda_copied.json` (T17 step 1) is the copied constant of `copylr` (Section 3.5). It is written once by `scripts/choose_lambda_copied.py`, which refuses to overwrite it, and validated by `probepipe.schemas.validate_lambda_copied`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `lambda` | float | the λ `cvlr` chose; a value of `directions.cvlr.lambdas` |
+| `scaling` | string | `directions.copylr.scaling` (`raw`); the `cvlr` grid is restricted to it |
+| `dataset`, `model`, `seed`, `n_target` | string, string, int, int | `directions.copylr.lambda_source_*` (`halud`, `qwen1.5b`, 11, 1000) |
+| `layer` | int | the swept layer of `model` in `layer_choice.json` |
+| `n_train` | int | fit rows used |
+| `cv_auroc` | float | mean CV AUROC of the chosen λ |
+| `mean_auroc_by_lambda` | object | mean CV AUROC for every λ of the grid (keys are the λ values); its best value, ties to the larger λ, is `lambda` |
+| `run_id` | string | the T17 run that chose it |
 
 ## Gates API (T10)
 
