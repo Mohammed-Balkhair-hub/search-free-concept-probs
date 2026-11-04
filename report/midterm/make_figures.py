@@ -36,7 +36,7 @@ plt.rcParams.update({"font.size": 7, "font.family": "serif", "axes.linewidth": 0
 def e3() -> None:
     bands = table(DERIVED / "E3_tables.md", "Bands of the figure")
     bands["n_num"] = bands.n.astype(int)
-    fig, axes = plt.subplots(1, 3, figsize=(7.0, 1.6), sharey=False)
+    fig, axes = plt.subplots(1, 3, figsize=(7.0, 1.75), sharey=False)
     titles = {"mwe": "MWE persona (40 concepts)", "tqa": "TruthfulQA (1 concept)", "halud": "HaluEval-D (1 concept)"}
     for ax, ds in zip(axes, ("mwe", "tqa", "halud")):
         d = bands[bands.dataset == ds]
@@ -57,8 +57,10 @@ def e3() -> None:
         ax.set_xlabel("training rows n")
         ax.grid(alpha=0.3, linewidth=0.4)
     axes[0].set_ylabel("test AUROC")
-    axes[0].legend(loc="lower right", fontsize=5.5, frameon=False)
-    fig.tight_layout(pad=0.3)
+    # One shared legend above the panels, so it never covers a curve.
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=4, fontsize=6, frameon=False, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(pad=0.3, rect=(0, 0, 1, 0.88))
     fig.savefig(OUT / "fig_e3_nsweep.pdf")
     plt.close(fig)
 
