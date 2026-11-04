@@ -12,10 +12,9 @@
 
 % Items still to be confirmed by a teammate; listed in docs/reports/midterm_report_task.md.
 \newcommand{\confirm}[1]{\textcolor{red}{[confirm: #1]}}
-% Status labels of results.
-\newcommand{\final}{\textsc{final}}
-\newcommand{\prelim}{\textsc{preliminary}}
-\newcommand{\notrun}{\textsc{not yet run}}
+% Status labels of results; complete results carry no label.
+\newcommand{\prelim}{\emph{preliminary}}
+\newcommand{\notrun}{\emph{not yet run}}
 \newcommand{\est}[1]{\texttt{#1}}
 
 % Every reported number comes from report/midterm/build_numbers.py.
@@ -108,8 +107,8 @@ No single ingredient is new: mass-mean directions~\cite{marks2024geometry}, shri
 
 \textbf{Where each constant comes from.}
 \emph{Layer (S1):} for each layer, fit the two closed-form estimators on the held-out concepts and score AUROC on \emph{thr}; take the lowest layer within 0.005 of the best mean. On Qwen2.5-1.5B this gives layer \SweptMain{} of \BlocksMain{} (best mean at \BestLayerMain{}, a near tie). The ``copied'' comparison layer is 16 (0.57 of the depth), a relative depth carried over from an earlier pilot on another model and fixed before E1.
-\emph{Direction (S2):} $\beta=\hat\Sigma^{-1}(\mu_+-\mu_-)$, with $\hat\Sigma$ the within-class covariance shrunk by Ledoit--Wolf (\est{lw}) or oracle-approximating shrinkage (\est{oas}), whose strength is a closed-form function of the data. \est{oas} beat \est{lw} at every layer on the held-out concepts and became the pipeline's estimator. Baselines: mass-mean $\mu_+-\mu_-$ (\est{mm}); L2 logistic regression tuned per concept over 22 regularization values $\times$ 2 input scalings with 5 item-grouped folds (\est{cvlr}); and logistic regression with $\lambda=\LambdaCopied$ copied from HaluEval-Dialogue (\est{copylr}).
-\emph{Threshold (S3):} $\theta$ is the linearly interpolated 98th percentile of the \emph{thr} negatives' scores (rule \est{pct}); E2 also tests a Gaussian rule (\est{gauss}), $\theta=\mu_-+\sigma_-\Phi^{-1}(0.98)$.
+\emph{Direction (S2):} $\beta=\hat\Sigma^{-1}(\mu_+-\mu_-)$, with $\hat\Sigma$ the within-class covariance shrunk by Ledoit--Wolf (\est{lw}) or oracle-approximating shrinkage (\est{oas}), whose strength is a closed-form function of the data. \est{oas} beat \est{lw} at every layer on the held-out concepts and became the pipeline's estimator. Three baselines: the mass-mean direction (\est{mm}), $\beta=\mu_+-\mu_-$ with no covariance; cross-validated logistic regression (\est{cvlr}), L2-regularized and tuned per concept over 22 regularization values $\times$ 2 input scalings with 5 item-grouped folds; and copied-constant logistic regression (\est{copylr}), which skips the search and reuses $\lambda=\LambdaCopied$, the value \est{cvlr} chose on HaluEval-Dialogue.
+\emph{Threshold (S3):} the percentile rule (\est{pct}) sets $\theta$ at the linearly interpolated 98th percentile of the \emph{thr} negatives' scores; E2 also tests the Gaussian rule (\est{gauss}), $\theta=\mu_-+\sigma_-\Phi^{-1}(0.98)$.
 \emph{Gates (S4), cut-offs fixed before any result:} the \emph{signal} gate rejects if \emph{thr} AUROC $<0.65$; the \emph{surface} gate fits a logistic regression on nine answer-surface features and warns at AUROC $\ge0.60$, rejects at $\ge0.90$; the \emph{random-label} gate refits the estimator five times on labels shuffled within items and rejects if the median shuffled AUROC exceeds $0.5+\delta$, $\delta=0.05$. A unit (concept or dataset) is a \emph{true} rejection only if every estimator is rejected in at least 2 of 3 seeds, and a \emph{false} rejection if only one estimator or one seed is.
 
 \textbf{Challenges and how we addressed them.}
@@ -120,18 +119,37 @@ No single ingredient is new: mass-mean directions~\cite{marks2024geometry}, shri
 %-------------------------------------------------------------------------------
 \section{Implementation}
 %-------------------------------------------------------------------------------
-\textbf{Model and text.} Qwen2.5-1.5B-Instruct~\cite{qwen2025} (28 blocks, width 1,536, revision \texttt{989aa79}), run in bf16. Text is raw, without a chat template: \texttt{question} + ``\textbackslash n\textbackslash nAnswer:'' + answer (HaluEval adds its knowledge passage). We read the residual stream after each block at the last non-padding token, and store all layers once in float16 HDF5 caches.
-\textbf{Data.} Model-written evaluations (MWE)~\cite{perez2023mwe}: 46 behaviour files, \ItemsMwe{} items and \RowsMwe{} rows (40 result concepts and 6 held-out); TruthfulQA~\cite{lin2022truthfulqa}: \ItemsTqa{} items; HaluEval-Dialogue and -QA~\cite{li2023halueval}: 10,000 items each. All sources are pinned by revision and SHA-256.
-\textbf{Software and compute.} PyTorch 2.14, Transformers 4.46.3, scikit-learn 1.9.1, statsmodels 0.15. Extraction ran on one RTX 3060 Ti (8 GB): the MWE cache took 9.9 min (8.1 GB) and the three other datasets about 11 min (3.8 GB). All extraction times logged in our task reports (TinyLlama, Qwen2.5-0.5B and -1.5B) sum to about 26 min of GPU time; a few small runs (prompt-only caches, one re-extraction, a noise check) were not timed. Fitting runs on CPU: E1 took 2 h 01 min and the E3 MWE sweep 3 h 46 min. No API calls and no LLM judge were used.
+\textbf{Model and text.} Qwen2.5-1.5B-Instruct~\cite{qwen2025} (28 blocks, width 1,536), run in bf16. Text is raw, without a chat template: question + ``\textbackslash n\textbackslash nAnswer:'' + answer (HaluEval adds its knowledge passage). We read the residual stream after each block at the last non-padding token, and store all layers once on disk.
+
+\textbf{Data.} Table~\ref{tab:data} lists the datasets. Each item is a prompt with one positive and one negative answer.
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrl}
+\toprule
+Dataset & Concepts & Items & Role \\
+\midrule
+MWE persona~\cite{perez2023mwe} & 40 + 6 & \ItemsMwe{} & results; layer \\
+TruthfulQA~\cite{lin2022truthfulqa} & 1 & \ItemsTqa{} & results \\
+HaluEval-Dialogue~\cite{li2023halueval} & 1 & 10,000 & results \\
+HaluEval-QA~\cite{li2023halueval} & 1 & 10,000 & gate test only \\
+\bottomrule
+\end{tabular}
+\caption{Datasets. 6 MWE concepts are held out to choose the layer and never enter results. HaluEval-QA is rejected by the surface gate (Section~2). MWE answers are ``(A)''/``(B)''; the others are free text.}
+\label{tab:data}
+\end{table}
+
+\textbf{Compute.} Extraction ran on one 8 GB consumer GPU (RTX 3060 Ti) and took about 21 min for all four datasets. The 1.5B model fits on the GPU, so no CPU offloading was used. The 7B model planned for E4 needs CPU offloading; it changes only where the layers run, not the precision (bf16 throughout), and on Qwen2.5-0.5B offloaded and on-GPU extraction gave identical activations. Probe fitting runs on CPU: E1 took 2 h and E3 on MWE 3 h 46 min. No API calls and no LLM judge were used.
 
 %-------------------------------------------------------------------------------
 \section{Evaluation}
 %-------------------------------------------------------------------------------
-\textbf{Status labels.} \final{}: complete run from committed code with all seeds, whose checks pass; \prelim{}: scope incomplete or still being checked; \notrun{}: planned only.
+Results below are complete runs with all three seeds unless marked \prelim{} (scope incomplete or still being checked).
 
 \textbf{Common protocol.} Main model Qwen2.5-1.5B; 3 seeds (11, 22, 33), each giving a different split. The concept is the unit of analysis: seeds are averaged within a concept before paired Wilcoxon signed-rank tests over the 40 concepts, with Holm correction within each family of comparisons. We give effect sizes with 95\% bootstrap intervals over concepts. TruthfulQA and HaluEval-Dialogue count as one concept each, so they get no test, only means and seed SDs. Granularity: MWE \emph{thr} splits hold \NegThrMweMax{} negatives (two short concepts 187 and \NegThrMweMin{}), so an FPR moves in steps of 0.005; TruthfulQA has \NegThrTqa{} \emph{thr} and \NegTestTqa{} test negatives. \emph{Contamination:} all benchmarks predate Qwen2.5, so the model has likely seen them; we have not tested whether memorized items are easier to probe. Splits are item-grouped, the held-out concepts are disjoint from result concepts, and the layer sweep never reads \emph{test}.
 
-\subsection{H1: estimator versus layer (E1, \final)}
+\subsection{H1: estimator versus layer (E1)}
 E1 crosses 40 concepts $\times$ \{copied layer 16, swept layer \SweptMain{}\} $\times$ 4 estimators $\times$ 3 seeds (960 probes, $n=1{,}000$ training rows), each with 5 shuffled-label refits as a control. Table~\ref{tab:e1} gives concept-mean test AUROC.
 
 \begin{table}[t]
@@ -147,7 +165,7 @@ Estimator & copied layer 16 & swept layer \SweptMain{} \\
 \est{cvlr} & \EOneAucCopiedCvlr{} [\EOneAucLoCopiedCvlr, \EOneAucHiCopiedCvlr] & \EOneAucSweptCvlr{} [\EOneAucLoSweptCvlr, \EOneAucHiSweptCvlr] \\
 \bottomrule
 \end{tabular}
-\caption{E1 (\final): test AUROC, mean over 40 MWE concepts (seeds averaged), with 95\% bootstrap CI over concepts. Seed SD is $\le$\EOneSeedSdSweptOas{} for the three other estimators and \EOneSeedSdSweptMM{} for \est{mm} at layer \SweptMain{}.}
+\caption{E1: test AUROC, mean over 40 MWE concepts (seeds averaged), with 95\% bootstrap CI over concepts. Seed SD is $\le$\EOneSeedSdSweptOas{} for the three other estimators and \EOneSeedSdSweptMM{} for \est{mm} at layer \SweptMain{}.}
 \label{tab:e1}
 \end{table}
 
@@ -158,7 +176,7 @@ Estimator & copied layer 16 & swept layer \SweptMain{} \\
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_e3_nsweep.pdf}
-\caption{E3: test AUROC against training rows $n$ at layer \SweptMain{} (log scale). MWE: mean over 40 concepts, band = 95\% bootstrap CI over concepts (\final{} runs). TruthfulQA and HaluEval-Dialogue: one concept each, mean over 3 seeds, band = $\pm$1 seed SD (\prelim, no test possible). \est{copylr} is not run on HaluEval-Dialogue, where its $\lambda$ was chosen.}
+\caption{E3: test AUROC against training rows $n$ at layer \SweptMain{} (log scale). MWE: mean over 40 concepts, band = 95\% bootstrap CI over concepts. TruthfulQA and HaluEval-Dialogue: one concept each, mean over 3 seeds, band = $\pm$1 seed SD (\prelim, no test possible). \est{copylr} is not run on HaluEval-Dialogue, where its $\lambda$ was chosen.}
 \label{fig:e3}
 \end{figure*}
 
@@ -190,7 +208,7 @@ surface ($\ge0.90$) & \SurfUnits & 1 & \SurfTrue & 0 & 1 \\
 \textbf{What this does not show.} The 200 evaluations share 10 probes, so the Wilson interval, which treats them as independent, overstates precision; and the study covers only \est{oas} at $n=1{,}000$, where misfires are least likely (the one canonical misfire was an \est{mm} probe). The signal and surface gates have no known-good study. We have no input that is known to be bad at the probe level (a concept the model does not represent), so the gates' sensitivity is shown only by one planted dataset, HaluEval-QA. The surface gate missed the whitespace artifact of Section~2. All three gates are correlational; none tests whether the direction is used by the model (see Discussion).
 
 \subsection{H2: closed form against tuned regression (E3)}
-E3 (MWE \final; TruthfulQA and HaluEval-Dialogue \prelim) varies the training size $n\in\{50,100,250,500,1000\}$ (TruthfulQA: up to all 818 fit rows) for 5 estimators and 3 seeds at layer \SweptMain{} (3,135 settings). Figure~\ref{fig:e3} shows test AUROC. A rule fixed before the experiment calls \est{oas} a \emph{match} if $|$mean difference$|\le0.02$ and Holm $p\ge0.05$, and \emph{trailing} if the difference is below $-0.02$ with $p<0.05$.
+E3 (TruthfulQA and HaluEval-Dialogue \prelim) varies the training size $n\in\{50,100,250,500,1000\}$ (TruthfulQA: up to all 818 fit rows) for 5 estimators and 3 seeds at layer \SweptMain{} (3,135 settings). Figure~\ref{fig:e3} shows test AUROC. A rule fixed before the experiment calls \est{oas} a \emph{match} if $|$mean difference$|\le0.02$ and Holm $p\ge0.05$, and \emph{trailing} if the difference is below $-0.02$ with $p<0.05$.
 
 
 \textbf{Persona concepts: the criterion is met.} On MWE, \est{oas} minus \est{cvlr} is \EThreeMweDiffFifty{} at $n=50$ (Holm $p=\EThreeMwePFifty$, a \emph{match}) and at most \EThreeMweMaxAbsDiff{} in absolute value at any $n$; at $n\ge100$ the gap (\EThreeMweDiffThousand{} at $n=1{,}000$) is inside the margin but significant, so the rule says \emph{inconclusive}, not trailing. Removing the 3 short concepts changes no class. Means hide spread: at $n=1{,}000$ in E1, \PerConceptWithin{} concepts are within 0.02 of \est{cvlr}, but \PerConceptBelow{} trail by more, the worst by \PerConceptWorst{} (\PerConceptWorstName).
@@ -199,17 +217,17 @@ E3 (MWE \final; TruthfulQA and HaluEval-Dialogue \prelim) varies the training si
 
 \textbf{Interpretation.} H2 holds where the signal is a clean mean shift (persona answers differ by one token, ``(A)'' vs.\ ``(B)''), and fails for hallucination, with one concept per dataset and no statistical test. The growing gap on HaluEval-Dialogue is the opposite of what a pure covariance-estimation explanation predicts~\cite{lee2026meanshift}, since more data should help the shrinkage estimate; we treat this as a hypothesis for E4--E6, not a finding. On cost, \est{cvlr} is faster than \est{oas} on MWE at $n\le100$ but \EThreeRatioMweThousand$\times$ slower at $n=1{,}000$.
 
-\subsection{H3: thresholds and copied constants (E2, E3; sanity check)}
+\subsection{H3: thresholds and copied constants (E2, E3)}
 Some damage is expected; what we measure is how large it is and how it depends on the estimator.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_e2_trap.pdf}
-\caption{E2 (\final): achieved test FPR of the 480 swept-layer E1 probes, rule \est{pct}, with $\theta$ set on the separate \emph{thr} split or on the fitting rows. Mean over 40 concepts with 95\% bootstrap CI.}
+\caption{E2: achieved test FPR of the 480 swept-layer E1 probes, rule \est{pct}, with $\theta$ set on the separate \emph{thr} split or on the fitting rows. Mean over 40 concepts with 95\% bootstrap CI.}
 \label{fig:e2}
 \end{figure}
 
-\textbf{Threshold on the fitting data (E2, \final).} Reusing the 960 E1 probes without refitting, we set $\theta$ either on \emph{thr} or on the fitting rows (Figure~\ref{fig:e2}). On \emph{thr}, the median achieved FPR is \ETwoMedThrMMPct--\ETwoMedThrOasPct{} for all four estimators, within $0.02\pm0.01$. This sits above 0.02 by design: with 200 negatives the interpolated 98th percentile has an expected FPR of about 0.025 on new data. Per concept, \ETwoMissMMPct--\ETwoMissCvlrPct{} of 40 concepts fall outside $0.02\pm0.01$, almost all above. On the fitting rows, the mean FPR rises \ETwoInflLWPct$\times$ for \est{lw} (to \ETwoMeanFitLWPct) and \ETwoInflOasPct$\times$ for \est{oas}, \ETwoInflCvlrPct$\times$ for \est{cvlr}, and not at all for \est{mm} (Holm $p$ for the three increases $\le\ETwoTrapPCvlr$). Recall rises too (\est{lw}: \ETwoRecThrLWPct{} to \ETwoRecFitLWPct), so a recall-only report would favour the wrong threshold. The ordering follows how much each estimator overfits its own training rows, not its test AUROC. The Gaussian rule (\est{gauss}) misses the target because probe scores are skewed and heavy-tailed.
+\textbf{Threshold on the fitting data (E2).} Reusing the 960 E1 probes without refitting, we set $\theta$ either on \emph{thr} or on the fitting rows (Figure~\ref{fig:e2}). On \emph{thr}, the median achieved FPR is \ETwoMedThrMMPct--\ETwoMedThrOasPct{} for all four estimators, within $0.02\pm0.01$. This sits above 0.02 by design: with 200 negatives the interpolated 98th percentile has an expected FPR of about 0.025 on new data. Per concept, \ETwoMissMMPct--\ETwoMissCvlrPct{} of 40 concepts fall outside $0.02\pm0.01$, almost all above. On the fitting rows, the mean FPR rises \ETwoInflLWPct$\times$ for \est{lw} (to \ETwoMeanFitLWPct) and \ETwoInflOasPct$\times$ for \est{oas}, \ETwoInflCvlrPct$\times$ for \est{cvlr}, and not at all for \est{mm} (Holm $p$ for the three increases $\le\ETwoTrapPCvlr$). Recall rises too (\est{lw}: \ETwoRecThrLWPct{} to \ETwoRecFitLWPct), so a recall-only report would favour the wrong threshold. The ordering follows how much each estimator overfits its own training rows, not its test AUROC. The Gaussian rule (\est{gauss}) misses the target because probe scores are skewed and heavy-tailed.
 
 \textbf{Copied constants.} Copying the layer costs a median \EOneLayerMedCvlr{} (\est{cvlr}) to \EOneLayerMedMM{} (\est{mm}) AUROC (E1). Copying $\lambda$ from HaluEval-Dialogue costs \EThreeCostFifty{} [\EThreeCostLoFifty, \EThreeCostHiFifty] on MWE at $n=50$ and \EThreeCostThousand{} at $n=1{,}000$, and nothing on TruthfulQA (\EThreeCostTqaThousand{} at $n=818$) (\prelim{}: the choice of $\lambda$ is still being checked).
 
@@ -251,7 +269,7 @@ On one model, our 0.02 target is not met overall: the closed-form probe is withi
 \section*{Project status and plan}
 \label{sec:plan}
 %-------------------------------------------------------------------------------
-\textbf{Status against the proposal's weekly plan.} Weeks 6--10 are done (data, splits, S0 at 0.500 on all 46 concepts for both Qwen models, estimators, thresholds, gates, layer sweeps, E1, E2, first gate table, E3) except the start of 7B extraction; Turki's E1--E3 interpretation is pending.
+\textbf{Status against the proposal's weekly plan.} Weeks 6--10 are done (data, splits, S0 at 0.500 on all 46 concepts for both Qwen models, estimators, thresholds, gates, layer sweeps, E1, E2, first gate table, E3) except the start of 7B extraction.
 
 \textbf{Remaining work} (owner; estimate from measured runtimes where they exist):
 \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
@@ -262,7 +280,7 @@ On one model, our 0.02 target is not met overall: the closed-form probe is withi
 \item \emph{Week of 30 Nov:} figures from the frozen file (TA); report draft, limitations and data sections (all; SA limitations); \texttt{HOW\_TO\_REPRODUCE.md} with the commands for the headline E1 result (SA, 1 day).
 \item \emph{1--6 Dec:} slides and a dry run (all, 2 days). \emph{7 Dec} final presentation; \emph{8--10 Dec} final edits; \emph{10 Dec} final report.
 \end{itemize}
-\textbf{Priority and risk.} The crucial items are E5 and the freeze; E4's 7B run and E6 are cut first, as the proposal stated. The riskiest task is 7B extraction on an 8 GB GPU with CPU offload. Fallback: E4 reports two sizes (0.5B and 1.5B) and says so.
+\textbf{Priority and risk.} The crucial items are E5 and the freeze; E4's 7B run and E6 are cut first if time runs short. The riskiest task is 7B extraction on an 8 GB GPU with CPU offload. Fallback: E4 reports two sizes (0.5B and 1.5B) and says so.
 
 %-------------------------------------------------------------------------------
 \section*{Group members}
@@ -272,19 +290,13 @@ On one model, our 0.02 target is not met overall: the closed-form probe is withi
 \item \textbf{Turki AlSuhaibani} (224819): threshold rules, metrics, logistic baselines, statistics module. Next: E1--E3 interpretation, final figures, related work.
 \item \textbf{Saeed Asiri} (218833): data and manifests, splits and S0, the three gates, E2, first gate table, this report. Next: second gate table, limitations and data sections, reproduction guide.
 \end{itemize}
-Contributions are taken from task reports and git history.
 
 %-------------------------------------------------------------------------------
 \section*{AI-use disclosure}
 %-------------------------------------------------------------------------------
-All three members used Anthropic's Claude Opus 5.5 in the Claude Code tool to write and test code, run analyses and draft task reports; git records it as co-author on commits by all three (four early data-loader commits name Claude Opus 5 and Sonnet 5). Claude Opus 5.5 drafted this report from Saeed Asiri's instructions; every number comes from a script over stored results, and citations were checked against their sources. Details: Appendix~\ref{app:ai}.
+All three members used Anthropic's Claude Opus 5.5 in the Claude Code tool to write and test code, run analyses and draft task reports. Claude Opus 5.5 drafted this report from Saeed Asiri's instructions; every number comes from a script over stored results, and citations were checked against their sources.
 
 \bibliographystyle{plain}
 \bibliography{main}
-
-\appendix
-\section{AI-use details}
-\label{app:ai}
-\textbf{Models and tools.} Claude Opus 5.5 in Claude Code, used by all three members (four early commits name Claude Opus 5 and Claude Sonnet 5). Where applied: implementation of tasks T01--T17 from the written task cards in \texttt{docs/IMPLEMENTATION\_PLAN.md}; tests; task reports in \texttt{docs/Tasks/}; analysis drafts in \texttt{docs/analysis/}; this report.
 
 \end{document}
