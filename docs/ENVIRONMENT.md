@@ -36,6 +36,17 @@ TinyLlama, fully on the GPU, batch 32, `max_len` 512, float16 storage, rows sort
 
 `mwe_dev.h5` is 1.52 GB on disk, in line with the 1.5 GB estimate of the implementation plan (Section 7.4).
 
+## Offloaded extraction of Qwen2.5-7B (T18, 2026-11-07)
+
+NVIDIA driver 610.88. `device_map` auto with `max_memory` GPU 5.5GiB, CPU 26GiB: 7 of 28 blocks on the GPU, 21 on the CPU. Batch 32, `max_len` 512, float16 storage, rows sorted by length inside 2,048-row windows. Weights are streamed to the GPU for each forward pass, so every block is computed on the GPU in bf16.
+
+| Cache | Rows | Wall time (s) | Rows per second | Peak GPU memory (GiB) | Max abs activation |
+|---|---|---|---|---|---|
+| `data/cache/qwen7b/mwe.h5` | 90,800 | 5,076.9 | 17.9 | 5.59 | 330 |
+| `data/cache/qwen7b/mwe_prompt_only.h5` | 18,400 | 1,034.0 | 17.8 | 5.52 | 296 |
+
+About 8.5 times slower than `qwen1.5b` on the GPU alone (153 rows/s), and well inside the plan's 24 h limit, so batch 32 was kept. Free RAM at the start was 15.8 GB of 31.8 GB; the system stayed responsive. Smoke test: all nine checks pass (`logs/smoke/smoke_20261107.txt`).
+
 ## Benchmark machine (2026-10-27)
 
 CPU benchmarks are measured on one machine, TA's laptop, so they stay comparable: Intel Core i5-1155G7 (4 cores, 8 threads, 2.5 GHz), 7.8 GB RAM, Windows 11 Home (build 26300), Python 3.12.10 with the lockfile versions (`env/requirements-local.txt`; no GPU, no torch). It is not the RTX 3060 Ti workstation. A laptop i5 is likely slower than the i7-12th gen the implementation plan's budget assumes (Section 7.4), so its times are likely conservative; this has not been measured.
