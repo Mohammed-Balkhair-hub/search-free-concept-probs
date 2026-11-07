@@ -253,3 +253,11 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - The pipeline AUROC is the seed-mean test AUROC: of that estimator, or averaged over the 4 estimators for surface rows.
   - Datasets the surface gate rejects are marked "excluded by gate".
 - **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
+
+## 2026-11-07 (Task T18, MB)
+
+- **T18 is done for `qwen7b` only; `llama8b` is deferred.** Llama-3.1-8B is a gated model: its licence is not yet accepted, no Hugging Face token is on the workstation, and its revision in `configs/models.yaml` is still `null`. The plan lists `llama8b` as `descope_first`. When MB accepts the licence and logs in, the same commands as for `qwen7b` complete it (T18 report, §6). Until then E5's model axis has `qwen0.5b`, `qwen1.5b` and `qwen7b`.
+- **Batch 32 kept.** The full `mwe` extraction took 1 h 25 min (17.9 rows/s), far under the 24 h limit, so the batch-64 option of T18 step (2) was not used.
+- **Acceptance test (c) has its own script.** `scripts/check_offload_equivalence.py` extracts 64 rows (seed 11) twice in the same batches, with GPU budgets 5.5GiB (7 blocks on the GPU) and 3GiB (2 blocks), and applies the same-batch rule (cosine ≥ 0.999, max abs ≤ 2e-2). Result: all 64 rows bit-identical. Offloading streams weights to the GPU, so the device split does not change any arithmetic.
+- **The different-batch limit holds on `qwen7b`** (the T11 entry asked T18 to measure it): the same 64 rows against the stored cache give min cosine 0.99929 and max scaled error 0.41, below the 1.5 limit.
+- **The T11 layer sweep for `qwen7b`** (T18 step 5) is CPU work from the cache and is left to T20, as the plan says.

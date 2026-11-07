@@ -39,6 +39,14 @@ entries:
     kind: cache
     xxhash: 05c8a86555e36bdb
     manifest: 13488af9c1e98fdd
+  data/cache/qwen7b/mwe.h5:
+    kind: cache
+    xxhash: b45c2498fadb0cd3
+    manifest: 873afb9b642d9420
+  data/cache/qwen7b/mwe_prompt_only.h5:
+    kind: cache
+    xxhash: 62f1efa5a2689a78
+    manifest: 873afb9b642d9420
   data/cache/tinyllama/mwe_dev.h5:
     kind: cache
     xxhash: 7f8299863ee1ed0a
