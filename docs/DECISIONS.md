@@ -254,6 +254,11 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Datasets the surface gate rejects are marked "excluded by gate".
 - **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
 
+## 2026-11-10 (Task T18, MB)
+
+- **`llama8b` is done; T18 is complete.** MB accepted the Llama licence and logged in. The revision resolved to `0e9e39f249a16976918f6564b8830bc894c89659` and is pinned in `configs/models.yaml` and `configs/base.yaml`. Both `mwe` caches pass every acceptance test (T18 report, §6). E5's model axis now has `qwen0.5b`, `qwen1.5b`, `qwen7b` and `llama8b`.
+- **Llama's activations are much smaller than Qwen's** (max abs 38.75 against 330), so float16 storage has a wide margin.
+
 ## 2026-11-07 (Task T18, MB)
 
 - **T18 is done for `qwen7b` only; `llama8b` is deferred.** Llama-3.1-8B is a gated model: its licence is not yet accepted, no Hugging Face token is on the workstation, and its revision in `configs/models.yaml` is still `null`. The plan lists `llama8b` as `descope_first`. When MB accepts the licence and logs in, the same commands as for `qwen7b` complete it (T18 report, §6). Until then E5's model axis has `qwen0.5b`, `qwen1.5b` and `qwen7b`.

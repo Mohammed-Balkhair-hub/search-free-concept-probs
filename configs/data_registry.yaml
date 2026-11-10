@@ -1,4 +1,12 @@
 entries:
+  data/cache/llama8b/mwe.h5:
+    kind: cache
+    xxhash: fabf28b9ea70a4f2
+    manifest: 873afb9b642d9420
+  data/cache/llama8b/mwe_prompt_only.h5:
+    kind: cache
+    xxhash: 676d4c455f477359
+    manifest: 873afb9b642d9420
   data/cache/qwen0.5b/mwe.h5:
     kind: cache
     xxhash: d1817285a9ce45a1

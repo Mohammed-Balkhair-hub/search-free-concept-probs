@@ -1,8 +1,8 @@
-# Task T18 report: extraction of Qwen2.5-7B with CPU offload
+# Task T18 report: extraction of Qwen2.5-7B and Llama-3.1-8B with CPU offload
 
-**Owner:** MB. **Reviewer:** SA. **Branch:** `T18-large-model-extraction`, merged to `main`.
+**Owner:** MB. **Reviewer:** SA. **Branches:** `T18-large-model-extraction` (Qwen) and `T18-llama8b-extraction` (Llama), both merged to `main`.
 
-**Status:** done for `qwen7b`; every acceptance test passes. **`llama8b` is deferred** (§6): the model is gated and its licence is not yet accepted on the workstation. The plan marks it `descope_first`.
+**Status:** done for `qwen7b` (2026-11-07) and `llama8b` (2026-11-10, §6); every acceptance test passes on both models.
 
 ## 1. What the task asked for
 
@@ -14,7 +14,7 @@
 | throughput and peak memory in `docs/ENVIRONMENT.md` | new section "Offloaded extraction of Qwen2.5-7B" |
 | S0 on the prompt-only subset | 0.500000 on all 46 concepts |
 | hashes in `configs/data_registry.yaml` and `docs/DATA.md` | 2 new entries; `verify_data.py` gives 51 pass, 0 fail |
-| `llama8b` cache | deferred (§6) |
+| `llama8b` caches | `data/cache/llama8b/mwe.h5` (24.6 GB) and `mwe_prompt_only.h5` (5.0 GB), §6 |
 | T11 sweep for the new models (step 5) | belongs to T20, as the plan says |
 
 ## 2. Runs
@@ -66,13 +66,30 @@ The question-only probe gives 0.500000 on all 46 concepts. For every concept the
 
 No source module changed. All 353 non-GPU tests pass.
 
-## 6. Still open: Llama-3.1-8B
+## 6. Llama-3.1-8B (2026-11-10)
 
-1. MB accepts the Meta licence for `meta-llama/Llama-3.1-8B-Instruct` on huggingface.co and runs `huggingface-cli login` on the workstation.
-2. `python scripts/extract.py --model llama8b --dataset mwe`. This resolves and records the revision in `configs/models.yaml`. Expect about 25 GB and at least 1.5 h.
-3. `python scripts/extract.py --model llama8b --dataset mwe --prompt-only`.
-4. `python scripts/run_s0.py --model llama8b --dataset mwe --task-id T18 --owner MB`.
-5. `python scripts/check_offload_equivalence.py --model llama8b --cache mwe`.
-6. `python scripts/verify_data.py --record`, then add the rows to `docs/DATA.md` and `docs/ENVIRONMENT.md`.
+MB accepted the Meta licence and logged in. The revision resolved to `0e9e39f249a16976918f6564b8830bc894c89659`; the extractor recorded it in `configs/models.yaml` and `configs/base.yaml`.
 
-The caches are git-ignored. Upload `data/cache/qwen7b/` to the shared drive so TA and SA can run T20 from it.
+| Run | What |
+|---|---|
+| `20261110-082006-T03-llama8b-mwe-s11` | `python scripts/extract.py --model llama8b --dataset mwe` |
+| `20261110-095404-T03-llama8b-mwe-s11` | `python scripts/extract.py --model llama8b --dataset mwe --prompt-only` |
+| `20261110-101342-T18-llama8b-mwe-s11` | `python scripts/run_s0.py --model llama8b --dataset mwe --task-id T18 --owner MB` |
+| `20261110-101356-T18-llama8b-mwe-s11` | `python scripts/check_offload_equivalence.py --model llama8b --cache mwe` |
+
+| Cache | Rows | Size | Wall time | Rows/s | Peak GPU (GiB) | Max abs | Truncated |
+|---|---|---|---|---|---|---|---|
+| `llama8b/mwe.h5` | 90,800 × 33 layers × 4,096 | 24.6 GB | 1 h 32 min | 16.4 | 5.49 | 38.75 | 0 |
+| `llama8b/mwe_prompt_only.h5` | 18,400 | 5.0 GB | 19 min | 16.3 | 5.44 | 35.50 | 0 |
+
+| Test | Result |
+|---|---|
+| (a) blocks on GPU and CPU | **pass**: 8 on the GPU, 24 on the CPU |
+| (b) peak GPU < 7.5 GB | **pass**: 5.49 GiB |
+| (c) offload equivalence, 5.5GiB vs 3GiB (2 GPU blocks, 30 CPU) | **pass**: 64 of 64 rows bit-identical |
+| (d) no truncated row | **pass**: 0 |
+| (e) max abs < 60,000 | **pass**: 38.75 |
+
+The stored cache against the new extraction (different batches): min cosine 0.99958, max scaled error 0.33, inside the rule. S0 gives 0.500000 on all 46 concepts. `verify_data.py`: 53 pass, 0 fail.
+
+The caches are git-ignored. Upload `data/cache/qwen7b/` and `data/cache/llama8b/` to the shared drive so TA and SA can run T20 from them.
