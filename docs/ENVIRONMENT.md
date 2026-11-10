@@ -15,7 +15,7 @@ Enable `LongPathsEnabled` in the Windows registry and record the NVIDIA driver v
 
 If the repository is on the system drive, make `data/`, `probes/`, `results/runs/`, and `mlruns/` junction points to the large drive and note the junction targets here.
 
-Llama-3.1-8B is gated. Accept the licence on the Hub before week 8 and record the date here.
+Llama-3.1-8B is gated. MB accepted the licence on the Hub and logged in on the workstation on 2026-11-10.
 
 ## This initialisation
 
@@ -46,6 +46,15 @@ NVIDIA driver 610.88. `device_map` auto with `max_memory` GPU 5.5GiB, CPU 26GiB:
 | `data/cache/qwen7b/mwe_prompt_only.h5` | 18,400 | 1,034.0 | 17.8 | 5.52 | 296 |
 
 About 8.5 times slower than `qwen1.5b` on the GPU alone (153 rows/s), and well inside the plan's 24 h limit, so batch 32 was kept. Free RAM at the start was 15.8 GB of 31.8 GB; the system stayed responsive. Smoke test: all nine checks pass (`logs/smoke/smoke_20261107.txt`).
+
+## Offloaded extraction of Llama-3.1-8B (T18, 2026-11-10)
+
+Same settings as `qwen7b`. Revision `0e9e39f249a16976918f6564b8830bc894c89659`. 8 of 32 blocks on the GPU, 24 on the CPU.
+
+| Cache | Rows | Wall time (s) | Rows per second | Peak GPU memory (GiB) | Max abs activation |
+|---|---|---|---|---|---|
+| `data/cache/llama8b/mwe.h5` | 90,800 | 5,526.4 | 16.4 | 5.49 | 38.75 |
+| `data/cache/llama8b/mwe_prompt_only.h5` | 18,400 | 1,129.4 | 16.3 | 5.44 | 35.50 |
 
 ## Benchmark machine (2026-10-27)
 

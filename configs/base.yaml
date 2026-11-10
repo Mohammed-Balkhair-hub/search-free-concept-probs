@@ -220,7 +220,7 @@ models:
     - E5
     in_results: true
     descope_first: true
-    revision: null
+    revision: 0e9e39f249a16976918f6564b8830bc894c89659
 load:
   dtype: bfloat16
   low_cpu_mem_usage: true
