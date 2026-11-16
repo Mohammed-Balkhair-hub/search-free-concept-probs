@@ -1242,6 +1242,104 @@ experiment_plans:
     - thr
     gates: false
     write_probes: false
+  S1_qwen7b:
+    experiment: S1
+    task_id: T20
+    model: qwen7b
+    dataset: mwe
+    concepts: held_out
+    estimators:
+    - mm
+    - lw
+    - oas
+    layer_rules:
+    - sweep
+    seeds:
+    - 11
+    - 22
+    - 33
+    eval_splits:
+    - thr
+    gates: false
+    write_probes: false
+  S1_llama8b:
+    experiment: S1
+    task_id: T20
+    model: llama8b
+    dataset: mwe
+    concepts: held_out
+    estimators:
+    - mm
+    - lw
+    - oas
+    layer_rules:
+    - sweep
+    seeds:
+    - 11
+    - 22
+    - 33
+    eval_splits:
+    - thr
+    gates: false
+    write_probes: false
+  E5_mwe:
+    experiment: E5
+    task_id: T20
+    model: qwen1.5b
+    dataset: mwe
+    concepts: results
+    estimators:
+    - mm
+    - lw
+    - oas
+    layer_rules:
+    - sweep
+    seeds:
+    - 11
+    - 22
+    - 33
+    eval_splits:
+    - thr
+    gates: false
+    write_probes: false
+  E5_tqa:
+    experiment: E5
+    task_id: T20
+    model: qwen1.5b
+    dataset: tqa
+    estimators:
+    - mm
+    - lw
+    - oas
+    layer_rules:
+    - sweep
+    seeds:
+    - 11
+    - 22
+    - 33
+    eval_splits:
+    - thr
+    gates: false
+    write_probes: false
+  E5_halud:
+    experiment: E5
+    task_id: T20
+    model: qwen1.5b
+    dataset: halud
+    estimators:
+    - mm
+    - lw
+    - oas
+    layer_rules:
+    - sweep
+    seeds:
+    - 11
+    - 22
+    - 33
+    eval_splits:
+    - thr
+    gates: false
+    write_probes: false
   T09_dev:
     experiment: E1
     task_id: T09
