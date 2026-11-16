@@ -254,6 +254,14 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Datasets the surface gate rejects are marked "excluded by gate".
 - **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
 
+## 2026-11-16 (Task T20, MB)
+
+- **`qwen7b` swept layer 18, `llama8b` 12** (Section 3.9 on the 6 held-out concepts; both near ties, variant `oas`), added to `results/derived/layer_choice.json`. T21 uses layer 18 for `qwen7b`.
+- **Score and best layer of E5 follow Section 3.9**: the mean of `lw` and `oas` thr AUROC, and the lowest layer within 0.005 of the maximum. The plain argmax is reported next to it, because every curve is flat at the top and the argmax lies 2–6 layers deeper.
+- **Losses are reported with a 95% bootstrap CI over concepts, or ± SD over seeds** for `tqa` and `halud`, which are one concept each.
+- **The model-axis sweeps are S1 runs, not E5 runs**, so `choose_layer.py` and `check_layer_choice.py` read them unchanged. The `qwen1.5b` and `qwen0.5b` sweeps are T11's runs, reused (acceptance test (c)).
+- **Sweeps ran as parallel processes.** The OpenBLAS build caps each process at 2 threads, so three runs at once used the CPU better. Results do not depend on it.
+
 ## 2026-11-10 (Task T18, MB)
 
 - **`llama8b` is done; T18 is complete.** MB accepted the Llama licence and logged in. The revision resolved to `0e9e39f249a16976918f6564b8830bc894c89659` and is pinned in `configs/models.yaml` and `configs/base.yaml`. Both `mwe` caches pass every acceptance test (T18 report, §6). E5's model axis now has `qwen0.5b`, `qwen1.5b`, `qwen7b` and `llama8b`.
