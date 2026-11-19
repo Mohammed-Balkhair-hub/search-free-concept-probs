@@ -1183,6 +1183,50 @@ experiment_plans:
     - qwen7b
     shuffle_repetitions_qwen0.5b: 5
     shuffle_repetitions_qwen7b: 2
+  E4_qwen0.5b:
+    experiment: E4
+    task_id: T21
+    model: qwen0.5b
+    dataset: mwe
+    n_train: 1000
+    threshold_rule: pct
+    threshold_split: thr
+    objective: target_fpr
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    layer_rules:
+    - copied
+    - swept
+    seeds:
+    - 11
+    - 22
+    - 33
+    shuffle_repetitions: 5
+  E4_qwen7b:
+    experiment: E4
+    task_id: T21
+    model: qwen7b
+    dataset: mwe
+    n_train: 1000
+    threshold_rule: pct
+    threshold_split: thr
+    objective: target_fpr
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    layer_rules:
+    - copied
+    - swept
+    seeds:
+    - 11
+    - 22
+    - 33
+    shuffle_repetitions: 2
   E5:
     task_id: T20
     copied_layer_fraction: 0.57
