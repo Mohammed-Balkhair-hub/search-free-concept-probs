@@ -254,6 +254,14 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Datasets the surface gate rejects are marked "excluded by gate".
 - **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
 
+## 2026-11-19 (Task T21, MB)
+
+- **E4 is two plans, `E4_qwen0.5b` and `E4_qwen7b`,** each the E1 setting list on its model at its own copied (round(0.57 L)) and swept (`layer_choice.json`) layer. The `qwen1.5b` rows are E1's run, read through `experiment_plans.E2.source_run`, not recomputed.
+- **The match test is one Holm family over the three models** (`oas` − `cvlr` at the swept layer), since the question is one claim "at every size". The swept-vs-copied tests stay one family per model, as in E1.
+- **All three sizes are "inconclusive" under Section 3.8:** `oas` is within the 0.02 margin but significantly below `cvlr` (mean −0.009 to −0.012, median −0.001). The rule is applied as written; the report states both halves.
+- **Gate counts are reported per (layer rule, estimator).** The gate file has a layer, not a layer rule; the script maps each layer to its rule per model.
+- **The two runs ran in parallel** (2 OpenBLAS threads per process). A 4-setting `qwen7b` timing trial (`20261119-041509-…`) is not canonical.
+
 ## 2026-11-16 (Task T20, MB)
 
 - **`qwen7b` swept layer 18, `llama8b` 12** (Section 3.9 on the 6 held-out concepts; both near ties, variant `oas`), added to `results/derived/layer_choice.json`. T21 uses layer 18 for `qwen7b`.
