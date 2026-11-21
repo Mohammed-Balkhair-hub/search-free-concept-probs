@@ -21,6 +21,7 @@ from probepipe.config.loader import load_config, repo_root, write_snapshot
 from probepipe.config.process import configure_process
 
 _LOG_FILENAME = "run.log"
+RUN_LOG = _LOG_FILENAME
 _CONFIG_FILENAME = "config.yaml"
 _MISSING = "unavailable"
 _CANONICAL_TRUE = "true"

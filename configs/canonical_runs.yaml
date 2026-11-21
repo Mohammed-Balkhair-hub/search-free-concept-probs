@@ -1,0 +1,44 @@
+# Task T23: the runs whose metrics make up results/canonical/results_v1.csv (freezing definition (1)).
+# Order matters: the CSV keeps this order, so the file is byte-identical on every machine.
+# Every run here has git_dirty = False, seeds from seeds.experiments / seeds.e6, and the
+# model_revision of configs/models.yaml (checked by scripts/build_canonical.py).
+runs:
+  E1:
+  - 20261029-034653-T14-qwen1.5b-mwe-s11
+  E2:
+  - 20261121-213754-T15-qwen1.5b-mwe-s11      # T23 clean rerun of T15 (SA's run folder was not shared)
+  E3:
+  - 20261103-013400-T17-qwen1.5b-mwe-s11
+  - 20261103-012407-T17-qwen1.5b-tqa-s11
+  - 20261103-012900-T17-qwen1.5b-halud-s11
+  E4:
+  - 20261119-041831-T21-qwen0.5b-mwe-s11
+  - 20261119-041828-T21-qwen7b-mwe-s11
+  E5:
+  - 20261115-231509-T20-qwen1.5b-mwe-s11
+  - 20261115-225501-T20-qwen1.5b-tqa-s11
+  - 20261115-230123-T20-qwen1.5b-halud-s11
+  E6:
+  - 20261121-192427-T22-qwen1.5b-tqa-s11
+  GATE:
+  - 20261121-213754-T16-qwen1.5b-tqa-s11      # T23 clean reruns of T16's dataset runs
+  - 20261121-213939-T16-qwen1.5b-halud-s11
+  - 20261121-214159-T16-qwen1.5b-haluqa-s11
+  S1:
+  - 20261121-213754-T11-qwen1.5b-mwe-s11      # T23 clean reruns of T11 (the originals ran from a dirty tree)
+  - 20261121-213754-T11-qwen0.5b-mwe-s11
+  - 20261115-225455-T20-qwen7b-mwe-s11
+  - 20261115-225451-T20-llama8b-mwe-s11
+# Sources of results/canonical/gate_table_v1.csv (gate files, not metrics; recorded in FROZEN.json).
+gate_table:
+  build: null                                  # set to the T23 gate build run
+  study: 20261121-213753-T16-qwen1.5b-mwe-s11
+  e1: 20261029-034653-T14-qwen1.5b-mwe-s11
+  datasets:
+  - 20261121-213754-T16-qwen1.5b-tqa-s11
+  - 20261121-213939-T16-qwen1.5b-halud-s11
+  - 20261121-214159-T16-qwen1.5b-haluqa-s11
+  n_axis:
+  - 20261103-013400-T17-qwen1.5b-mwe-s11
+  - 20261103-012407-T17-qwen1.5b-tqa-s11
+  - 20261103-012900-T17-qwen1.5b-halud-s11

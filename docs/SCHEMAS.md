@@ -386,6 +386,15 @@ gate_table.wilson_confidence
 gate_table.excluded_label
 gate_table.table_path
 gate_table.known_good_path
+gate_table.n_axis_runs
+freeze.task_id
+freeze.runs_file
+freeze.output_dir
+freeze.results_file
+freeze.frozen_file
+freeze.git_tag
+freeze.frozen_by
+freeze.experiments
 experiment_plans.E1.task_id
 experiment_plans.E1.model
 experiment_plans.E1.dataset

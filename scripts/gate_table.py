@@ -3,6 +3,7 @@
     python scripts/gate_table.py known-good        # write the list into docs/analysis/GATES.md; commit it
     python scripts/gate_table.py study             # 200 random-label gate evaluations (refuses before the commit)
     python scripts/gate_table.py build --study-run <run_id> --dataset-runs <tqa> <halud> <haluqa>
+    # T23: the build also reads gate_table.n_axis_runs (E3) for the n-axis true-rejection definition
 
 `known-good` picks the 10 result concepts of Section 5.4 from the E1 metrics
 (`gate_table.source_run`) and writes them into `GATES.md`; an existing list is
@@ -150,6 +151,8 @@ def main() -> None:
     build = sub.add_parser("build", help="assemble gate table v1")
     build.add_argument("--study-run", required=True)
     build.add_argument("--dataset-runs", nargs="+", required=True)
+    build.add_argument("--n-axis-runs", nargs="*", default=None,
+                       help="E3 runs for the n-axis true-rejection definition (T23); default: gate_table.n_axis_runs")
     args = parser.parse_args()
     root = repo_root()
     cfg = load_config(root=root)
@@ -160,7 +163,10 @@ def main() -> None:
     else:
         from gate_table_build import cmd_build
 
-        cmd_build(root, cfg, args.study_run, args.dataset_runs)
+        n_axis = args.n_axis_runs
+        if n_axis is None:
+            n_axis = [str(run_id) for run_id in cfg.gate_table.n_axis_runs]
+        cmd_build(root, cfg, args.study_run, args.dataset_runs, n_axis)
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ import pandas as pd
 
 from probepipe.data.manifest import SURFACE_COLUMNS, rows_path
 from probepipe.gates import RANDOM_LABEL, REJECT, SIGNAL, SURFACE, WARN, concat_gate_rows, surface_gate_rows, sweep, write_gate_rows
-from probepipe.gates.table import FALSE, MIXED, TRUE, check_decisions, classify, majority, study_rates, sweep_counts
+from probepipe.gates.table import FALSE, MIXED, TRUE, UNIT, check_decisions, classify, majority, study_rates, sweep_counts
 from probepipe.logging.run import start_run
 from probepipe.pipeline import Plan, RunPaths
 from probepipe.pipeline.layers import read_swept_layer, resolve_layer
@@ -137,10 +137,18 @@ def reason(row) -> str:
     return ""
 
 
-def gate_table(gates: pd.DataFrame, classes: pd.DataFrame, aurocs: pd.DataFrame, cfg, excluded: set[str]) -> pd.DataFrame:
-    """Gate table v1: one row per (dataset, concept, gate, estimator), aggregated over the seeds."""
+def gate_table(gates: pd.DataFrame, classes: pd.DataFrame, aurocs: pd.DataFrame, cfg, excluded: set[str],
+               classes_n1000: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Gate table: one row per (dataset, concept, gate, estimator), aggregated over the seeds.
+
+    `unit_class` is the Section 5.4 class from `classes`; with `classes_n1000` (T23, v2 content) the
+    n = 1,000 class of v1 is kept beside it as `unit_class_n1000`.
+    """
     canonical = gates[gates["sweep_point"] == 0]
     unit_class = classes[classes["sweep_point"] == 0].set_index(["dataset", "concept", "gate"])["class"]
+    unit_n1000 = None
+    if classes_n1000 is not None:
+        unit_n1000 = classes_n1000[classes_n1000["sweep_point"] == 0].set_index(["dataset", "concept", "gate"])["class"]
     records = []
     for key, rows in canonical.groupby(["dataset", "concept", "gate", "estimator", "layer"], sort=True):
         dataset, concept, gate, estimator, layer = key
@@ -161,6 +169,7 @@ def gate_table(gates: pd.DataFrame, classes: pd.DataFrame, aurocs: pd.DataFrame,
                 "cutoff": float(rows["cutoff"].iloc[0]), "decision": decision,
                 "seeds_rejected": int((rows["decision"] == REJECT).sum()), "seeds_warned": int((rows["decision"] == WARN).sum()),
                 "unit_class": str(unit_class.get((dataset, concept, gate), "")),
+                **({} if unit_n1000 is None else {"unit_class_n1000": str(unit_n1000.get((dataset, concept, gate), ""))}),
                 "pipeline_test_auroc": float(auroc) if pd.notna(auroc) else np.nan,
                 "note": str(cfg.gate_table.excluded_label) if dataset in excluded else "",
                 "reason": reason(summary),
@@ -215,7 +224,26 @@ def plot(path: Path, counts: dict[str, pd.DataFrame], cfg) -> None:
     plt.close(figure)
 
 
-def cmd_build(root: Path, cfg, study_run: str, dataset_runs: list[str]) -> None:
+def n_axis_rows(root: Path, cfg, runs: list[str], swept: int) -> pd.DataFrame:
+    """E3's signal and random-label rows at the swept layer, every n and estimator (T23, Section 5.4)."""
+    frames = [pd.read_parquet(RunPaths.of(root, run_id, cfg).gate) for run_id in runs]
+    if not frames:
+        return pd.DataFrame()
+    rows = pd.concat(frames, ignore_index=True)
+    return rows[(rows["gate"] != SURFACE) & (rows["layer"] == swept)]
+
+
+def with_n_axis(at_swept: pd.DataFrame, n_axis: pd.DataFrame) -> pd.DataFrame:
+    """The swept-layer unit rows, with every unit E3 covers replaced by E3's rows (all n, all estimators)."""
+    if n_axis.empty:
+        return at_swept
+    covered = set(zip(n_axis["dataset"], n_axis["concept"]))
+    probe = at_swept["gate"] != SURFACE
+    in_e3 = pd.Series([key in covered for key in zip(at_swept["dataset"], at_swept["concept"])], index=at_swept.index)
+    return pd.concat([at_swept[~(probe & in_e3)], n_axis[at_swept.columns]], ignore_index=True)
+
+
+def cmd_build(root: Path, cfg, study_run: str, dataset_runs: list[str], n_axis_runs: list[str] | None = None) -> None:
     spec = cfg.gate_table
     source_plan = Plan.from_config(cfg, str(spec.source_experiment))
     model = source_plan.model
@@ -260,7 +288,11 @@ def cmd_build(root: Path, cfg, study_run: str, dataset_runs: list[str]) -> None:
         units = gates[gates["run_id"] != study_run]
         at_swept = units[(units["gate"] == SURFACE) | (units["layer"] == swept)]
         at_copied = units[(units["gate"] != SURFACE) & (units["layer"] == copied)]
-        classes = classify(at_swept, cfg)
+        classes_n1000 = classify(at_swept, cfg)
+        n_axis = n_axis_rows(root, cfg, list(n_axis_runs or []), swept)
+        classes = classify(with_n_axis(at_swept, n_axis), cfg) if len(n_axis) else classes_n1000
+        changed = classes.merge(classes_n1000, on=UNIT, suffixes=("", "_n1000"))
+        changed = changed[changed["class"] != changed["class_n1000"]]
         mwe_concepts = classes[(classes["dataset"] == MWE) & (classes["concept"] != MWE)]
         counts = {
             "all": sweep_counts(classes),
@@ -277,14 +309,15 @@ def cmd_build(root: Path, cfg, study_run: str, dataset_runs: list[str]) -> None:
         surface_decisions = classes[(classes["gate"] == SURFACE) & (classes["sweep_point"] == 0)]
         whole = surface_decisions[surface_decisions["dataset"] == surface_decisions["concept"]]
         excluded = set(whole.loc[whole["class"] == TRUE, "dataset"])
-        table = gate_table(at_swept[at_swept["run_id"] != study_run], classes, aurocs, cfg, excluded)
+        table = gate_table(at_swept[at_swept["run_id"] != study_run], classes, aurocs, cfg, excluded,
+                           classes_n1000 if len(n_axis) else None)
         table_path = root / str(spec.table_path)
         table_path.parent.mkdir(parents=True, exist_ok=True)
         table.to_csv(table_path, index=False, lineterminator="\n", float_format="%.6g")
 
         rates = study_rates(study, cfg)
         write_tables(root / TABLES, run.run_id, study_run, dataset_runs, table, counts, rates, study, problems,
-                     checked, reproduced, swept, copied, excluded, cfg)
+                     checked, reproduced, swept, copied, excluded, cfg, list(n_axis_runs or []), changed)
         plot(root / FIGURE, counts, cfg)
         print((root / TABLES).read_text(encoding="utf-8"))
         print(f"wrote {spec.table_path}, {TABLES}, {FIGURE}; gate file {paths.gate.relative_to(root).as_posix()}")
@@ -295,8 +328,24 @@ def cmd_build(root: Path, cfg, study_run: str, dataset_runs: list[str]) -> None:
         print("acceptance tests (a), (b), (c), (d): PASS")
 
 
+def n_axis_note(n_axis_runs: list[str], changed: pd.DataFrame | None) -> list[str]:
+    """The T23 lines saying which true-rejection definition the classes use."""
+    if not n_axis_runs:
+        return []
+    runs = ", ".join(f"`{r}`" for r in n_axis_runs)
+    lines = [
+        f"**True-rejection definition: E3's n axis (v2 content, T23).** A unit E3 covers is classified over E3's rows "
+        f"({runs}): `true` needs every estimator at every n to reject in at least 2 of 3 seeds. The column "
+        "`unit_class_n1000` keeps the v1 (n = 1,000) class.", "",
+        f"Units whose class differs from the n = 1,000 definition (all sweep points): {len(changed)}.", "",
+    ]
+    if len(changed):
+        lines += [markdown(changed[[*UNIT, "class_n1000", "class"]]), ""]
+    return lines
+
+
 def write_tables(path, run_id, study_run, dataset_runs, table, counts, rates, study, problems, checked, reproduced,
-                 swept, copied, excluded, cfg) -> None:
+                 swept, copied, excluded, cfg, n_axis_runs=(), changed=None) -> None:
     surface = table[(table["gate"] == SURFACE)]
     datasets = surface[(surface["dataset"] == surface["concept"]) & (surface["dataset"] != MWE)]
     pooled = surface[(surface["dataset"] == MWE) & (surface["concept"] == MWE)]
@@ -307,7 +356,8 @@ def write_tables(path, run_id, study_run, dataset_runs, table, counts, rates, st
                                                median_of_medians=("statistic", "median"),
                                                max_median=("statistic", "max")).reset_index()
     columns = ["dataset", "concept", "gate", "estimator", "statistic_median", "cutoff", "decision", "seeds_rejected",
-               "seeds_warned", "unit_class", "pipeline_test_auroc", "note", "reason"]
+               "seeds_warned", "unit_class", *(["unit_class_n1000"] if "unit_class_n1000" in table else []),
+               "pipeline_test_auroc", "note", "reason"]
     count_columns = ["gate", "sweep_point", "cutoff", "units", "warned_units", "rejected_units", "true", "false", "mixed",
                      "false_share_of_rejections", "false_rate_per_unit"]
     lines = [
@@ -315,6 +365,7 @@ def write_tables(path, run_id, study_run, dataset_runs, table, counts, rates, st
         "Generated by `scripts/gate_table.py build`; do not edit by hand.", "",
         f"Sources: E1 `{cfg.gate_table.source_run}`; datasets {', '.join(f'`{r}`' for r in dataset_runs)}; "
         f"repetition study `{study_run}`. Classes at the swept layer ({swept}); copied layer ({copied}) secondary.", "",
+        *n_axis_note(list(n_axis_runs), changed),
         "## Surface gate per dataset (median over 3 seeds)", "",
         markdown(pd.concat([datasets, pooled])[columns]), "",
         f"Datasets excluded by the surface gate: {sorted(excluded) or 'none'}.", "",
