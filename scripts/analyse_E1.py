@@ -9,7 +9,7 @@ of the run. The gate file is read once, to count the concepts a gate rejects.
 
 Writes:
 - `results/derived/E1_tables.md`: the numbers `docs/analysis/E1.md` quotes;
-- `report/tables/tab_E1.tex`: draft of the E1 table (8 cells);
+- `report/tables/draft/tab_E1.tex`: draft of the E1 table (8 cells; the final one is T24's);
 - `report/figures/draft/fig_E1_factorial.pdf` (and `.png`): concept-mean test
   AUROC per cell with bootstrap CIs, and selectivity per cell.
 
@@ -39,7 +39,7 @@ from probepipe.stats import compare, concept_mean_ci, eta_squared, family, forma
 
 PLAN = "E1"
 TABLES = "results/derived/E1_tables.md"
-TEX = "report/tables/tab_E1.tex"
+TEX = "report/tables/draft/tab_E1.tex"  # the final table is written by make_figures.py (T24)
 FIGURE = "report/figures/draft/fig_E1_factorial.pdf"
 PANEL_INCHES = (4.6, 3.4)
 COLORS = {"mm": "#7f7f7f", "lw": "#1f77b4", "oas": "#d62728", "cvlr": "#2ca02c"}

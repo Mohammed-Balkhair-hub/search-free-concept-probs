@@ -254,6 +254,17 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Datasets the surface gate rejects are marked "excluded by gate".
 - **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
 
+## 2026-11-21 (Task T24, MB)
+
+- **One script, `scripts/make_figures.py`, writes all 8 figures, the 8 tables and `report/figures/captions.tex`.** It reads `results_v1.csv` only through `read_frozen`, which asserts the SHA-256 in `FROZEN.json`. It also checks the gate table's hash. Every number comes from the functions of `scripts/analyse_E*.py`, applied to the frozen rows.
+- **Exception for the gate figure and `tab_gates.tex`.** These need per-seed gate decisions at every cut-off. `gate_table_v1.csv` holds only the canonical cut-offs, aggregated over seeds. They therefore read the T23 gate build file, the study file and E3's three gate files. Their SHA-256 values are fixed in `configs/figures.yaml` and asserted before reading. The script also checks that its canonical classes equal `gate_table_v1.csv`.
+- **Palette as the plan's DECISION:** tab10 blue, orange, green and red for `mm`, `lw`/`oas`, `cvlr` and `copylr`; `lw` and `oas` differ by marker and line style. Other categories (models, datasets, η² terms, gate classes) use colours no estimator uses. The font is DejaVu Sans, which ships with matplotlib, so every machine renders the same PDF. The figure width is 6.75 in.
+- **Captions live in `captions.tex`, not in the figures.** Each states the concepts, seeds and split. The figures have no suptitles.
+- **Byte-identical PDFs:** the creation and modification dates are removed, and jitter uses a fixed RNG seed.
+- **E4 and E5 tables are split into panels and grouped,** so every table fits the 6.75 in text width. The E5 argmax and AUROC columns stay in `E5_tables.md`.
+- **`analyse_E1.py` now writes its draft table to `report/tables/draft/`,** so rerunning it cannot overwrite the final `tab_E1.tex`.
+- **The report quotes the tables, not the analysis documents.** CSV-derived and run-file-derived numbers differ by at most 2.8e-6 (the 6-significant-digit CSV). Only a rounding at the third decimal can differ, for example E6 `oas` transferred AUROC 0.5125: 0.512 in `tab_E6`, 0.513 in `E6.md`.
+
 ## 2026-11-21 (Task T23, MB)
 
 - **Missing and dirty runs were rerun before the freeze.** SA's E2 run and the five T16 gate runs were never shared, and the T11 sweeps for `qwen1.5b` and `qwen0.5b` had started from a dirty tree (freezing rule 2 forbids them). All were rerun on MB's workstation from clean trees:

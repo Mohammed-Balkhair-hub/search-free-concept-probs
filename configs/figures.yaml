@@ -1,0 +1,59 @@
+# Task T24: style of every report figure and the gate inputs the figures may read besides the frozen file.
+# Read by scripts/make_figures.py only (not merged into base.yaml).
+figures:
+  out_dir: report/figures
+  tables_dir: report/tables
+  preview_dir: report/figures/preview      # PNG copies for review; the report uses the PDFs
+  captions_file: report/figures/captions.tex
+  preview_dpi: 200
+  font_family: DejaVu Sans                 # ships with matplotlib, so every machine renders the same PDF
+  font_size: 8
+  text_width_in: 6.75                      # full text width of the report
+  # DECISION (plan T24): the matplotlib tab10 subset blue, orange, green, red for mm, lw/oas, cvlr, copylr.
+  # lw and oas share orange and differ by marker and line style.
+  estimators:
+    mm: {color: "#1f77b4", marker: o, line: "-", fill: full, label: "mm (diff. of means)"}
+    lw: {color: "#ff7f0e", marker: s, line: "--", fill: none, label: "lw (Ledoit-Wolf LDA)"}
+    oas: {color: "#ff7f0e", marker: D, line: "-", fill: full, label: "oas (OAS LDA)"}
+    cvlr: {color: "#2ca02c", marker: "^", line: "-", fill: full, label: "cvlr (tuned LR)"}
+    copylr: {color: "#d62728", marker: v, line: ":", fill: full, label: "copylr (copied λ)"}
+  models:
+    qwen0.5b: "#9ecae1"
+    qwen1.5b: "#4292c6"
+    qwen7b: "#08306b"
+    llama8b: "#9467bd"
+  datasets:
+    mwe: "#4292c6"
+    mwe_held_out: "#9ecae1"
+    tqa: "#8c564b"
+    halud: "#9467bd"
+  eta_terms:
+    estimator: "#54278f"
+    layer_rule: "#9e9ac8"
+    "layer_rule:estimator": "#dadaeb"
+    concept: "#bdbdbd"
+    residual: "#e5e5e5"
+  gate_classes:
+    "true": "#2ca02c"
+    "false": "#d62728"
+    mixed: "#7f7f7f"
+  splits:
+    thr: "#1f77b4"
+    fit: "#d62728"
+  reference_line: "#444444"
+# The gate sweep figure and tab_gates need per-seed gate decisions at every cut-off, which the frozen
+# gate_table_v1.csv (canonical cut-offs, aggregated over seeds) does not hold. They read these files,
+# whose SHA-256 is asserted before reading (T24 decision, docs/DECISIONS.md).
+gate_inputs:
+  build: results/runs/20261121-222401-T16-qwen1.5b-mwe-s11/gate.parquet
+  study: results/runs/20261121-213753-T16-qwen1.5b-mwe-s11/repetition_study.parquet
+  n_axis:
+  - results/runs/20261103-013400-T17-qwen1.5b-mwe-s11/gate.parquet
+  - results/runs/20261103-012407-T17-qwen1.5b-tqa-s11/gate.parquet
+  - results/runs/20261103-012900-T17-qwen1.5b-halud-s11/gate.parquet
+  sha256:
+    results/runs/20261121-222401-T16-qwen1.5b-mwe-s11/gate.parquet: 4dfbd598391bce8aa2d2ac64c2de9d2d4ef226e1666193ceff66153e782dc0f5
+    results/runs/20261121-213753-T16-qwen1.5b-mwe-s11/repetition_study.parquet: 51fb89077f4652cba51411523f5383b0b15464bd780ffbdd02859cc08df783ae
+    results/runs/20261103-013400-T17-qwen1.5b-mwe-s11/gate.parquet: 2d18c5161dbde2faaa94a5aafc0030f6bdd54ef9a984d86445b8c0f7ffccb846
+    results/runs/20261103-012407-T17-qwen1.5b-tqa-s11/gate.parquet: eb4c2661fb3b1546fe4d5ae97d07b4e764b9ced453ff5f187d549a932a75308c
+    results/runs/20261103-012900-T17-qwen1.5b-halud-s11/gate.parquet: 48b2dba67b723a55186279841928b8b342e8dbb817cc4a89fda11c7bf45a201c
