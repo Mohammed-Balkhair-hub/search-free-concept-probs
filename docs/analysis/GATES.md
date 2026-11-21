@@ -108,7 +108,8 @@ At the canonical cut-offs, swept layer. Units = 40 MWE concepts + 3 datasets (+ 
 | `cutoff` | the cut-off |
 | `decision` | the decision of at least 2 of 3 seeds |
 | `seeds_rejected`, `seeds_warned` | how many seeds rejected or warned |
-| `unit_class` | the Section 5.4 class of the unit |
+| `unit_class` | the Section 5.4 class of the unit; since T23, with E3's n axis (every estimator at every n) |
+| `unit_class_n1000` | (T23) the v1 class, every estimator at n = 1,000 |
 | `pipeline_test_auroc` | the pipeline's test AUROC |
 | `note` | "excluded by gate" for `haluqa` |
 | `reason` | the reason in words for every rejection or warning |
@@ -124,5 +125,8 @@ At the canonical cut-offs, swept layer. Units = 40 MWE concepts + 3 datasets (+ 
 
 ## 7. Notes for the report
 
-1. **v1 uses the n = 1,000 definition of a true rejection.** T23 (v2) upgrades it with E3's n axis.
+1. **v1 used the n = 1,000 definition of a true rejection; T23 upgraded it with E3's n axis** (`unit_class`; the v1 class stays as `unit_class_n1000`). The frozen table is built from T23's clean reruns (build `20261121-222401-T16-qwen1.5b-mwe-s11`).
+   - **True rejections are unchanged:** only `haluqa` under the surface gate, at every cut-off. No signal or random-label rejection is true under either definition.
+   - **More units now have a false or mixed rejection** (at the canonical cut-offs: signal 3 → 12 units, random-label 1 → 19), because E3's small-n probes, mostly `mm`, are rejected in single seeds.
+   - **One cluster to note:** 17 random-label rejections are `mm` at n = 500 in seed 33 alone (that cell's median shuffled AUROC is 0.547 against the 0.55 cut-off). They are false by the definition (one seed). The shuffles share a permutation per seed across concepts, which would explain the clustering; TA may want to say so.
 2. **The false-rejection analysis does what the professor asked:** it validates the gates "in both directions". The one rejection we would want to keep (HaluEval-QA) is caught at every cut-off, and the canonical cut-offs reject no known-good probe (0 of 200).

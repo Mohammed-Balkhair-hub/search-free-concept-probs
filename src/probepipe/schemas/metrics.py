@@ -9,7 +9,7 @@ import pandas as pd
 from probepipe.config.loader import load_config
 from probepipe.schemas.errors import SchemaError
 
-_COLUMNS = (
+COLUMNS = (
     "experiment",
     "task_id",
     "run_id",
@@ -51,8 +51,12 @@ _ENUM_COLUMNS = (
 
 def validate_metrics(path: Path | str) -> None:
     """Raise SchemaError when the metrics file violates Section 2.4.5."""
-    frame = pd.read_parquet(path)
-    if list(frame.columns) != list(_COLUMNS):
+    validate_metrics_frame(pd.read_parquet(path))
+
+
+def validate_metrics_frame(frame: pd.DataFrame, cfg=None) -> None:
+    """Raise SchemaError when a metrics frame (a run's file or the canonical CSV read back) violates 2.4.5."""
+    if list(frame.columns) != list(COLUMNS):
         raise SchemaError(["metrics columns do not match the schema"])
     problems: list[str] = []
     if str(frame["layer"].dtype) != "int16":
@@ -69,7 +73,7 @@ def validate_metrics(path: Path | str) -> None:
         problems.append("evaluation counts must be int32")
     if str(frame["lambda"].dtype) != "float64" or str(frame["value"].dtype) != "float64":
         problems.append("lambda and value must be float64")
-    cfg = load_config()
+    cfg = load_config() if cfg is None else cfg
     enums = cfg.enums
     for column in _ENUM_COLUMNS:
         allowed = {str(item) for item in enums[column]}
@@ -77,7 +81,7 @@ def validate_metrics(path: Path | str) -> None:
         if not observed.issubset(allowed):
             problems.append(f"{column} contains a value outside the allowed set")
     problems.extend(_count_problems(frame, cfg))
-    identity = [column for column in _COLUMNS if column != "value"]
+    identity = [column for column in COLUMNS if column != "value"]
     if frame.duplicated(identity).any():
         problems.append("metrics has more than one row for a setting and metric")
     if problems:

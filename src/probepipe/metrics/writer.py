@@ -13,7 +13,7 @@ from omegaconf import DictConfig
 
 from probepipe.config.loader import load_config
 from probepipe.schemas.errors import SchemaError
-from probepipe.schemas.metrics import _COLUMNS, validate_metrics
+from probepipe.schemas.metrics import COLUMNS as _COLUMNS, validate_metrics
 
 _METRIC_COLUMN = "metric"
 _VALUE_COLUMN = "value"

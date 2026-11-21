@@ -10,7 +10,8 @@ swept layer. At each sweep point, a gate's rejections of one unit are classified
 from the decisions of its settings (Section 5.4, before E3 exists: every
 estimator at n = 1,000):
 
-- `true`: every estimator rejects in at least `min_seeds` of the seeds;
+- `true`: every estimator, at every n present, rejects in at least `min_seeds` of the seeds
+  (v1 rows have one n per unit; T23's v2 passes E3's rows, so the n axis enters);
 - `false`: rejected under one estimator only, or in one seed only;
 - `mixed`: rejected, but neither of the above (reported separately);
 - `none`: no setting rejected.
@@ -35,6 +36,7 @@ from probepipe.stats.select import concept_values
 
 TRUE, FALSE, MIXED, NONE = "true", "false", "mixed", "none"
 UNIT = ["dataset", "concept", "gate", "sweep_point"]
+CELL = ("estimator", "n_target")  # a true rejection needs every estimator at every n (Section 5.4)
 _WILSON = "wilson"
 
 
@@ -138,9 +140,10 @@ def classify_unit(rows: pd.DataFrame, cfg: DictConfig) -> str:
     if (rows["gate"] == SURFACE).all():
         seeds = rejected["seed"].nunique()
         return TRUE if seeds >= min_seeds else FALSE if seeds == 1 else MIXED
-    estimators = rows["estimator"].unique()
-    per_estimator = rejected.groupby("estimator")["seed"].nunique().reindex(estimators, fill_value=0)
-    if (per_estimator >= min_seeds).all():
+    keys = [column for column in CELL if column in rows.columns]
+    cells = pd.MultiIndex.from_frame(rows[keys].drop_duplicates())
+    per_cell = rejected.groupby(keys)["seed"].nunique().reindex(cells, fill_value=0)
+    if (per_cell >= min_seeds).all():
         return TRUE
     if rejected["estimator"].nunique() == 1 or rejected["seed"].nunique() == 1:
         return FALSE

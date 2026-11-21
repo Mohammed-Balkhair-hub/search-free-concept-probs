@@ -956,6 +956,27 @@ gate_table:
   excluded_label: excluded by gate
   table_path: results/canonical/gate_table_v1.csv
   known_good_path: docs/analysis/GATES.md
+  n_axis_runs:
+  - 20261103-013400-T17-qwen1.5b-mwe-s11
+  - 20261103-012407-T17-qwen1.5b-tqa-s11
+  - 20261103-012900-T17-qwen1.5b-halud-s11
+freeze:
+  task_id: T23
+  runs_file: configs/canonical_runs.yaml
+  output_dir: results/canonical
+  results_file: results_v1.csv
+  frozen_file: FROZEN.json
+  git_tag: v1.0-frozen
+  frozen_by: MB
+  experiments:
+  - E1
+  - E2
+  - E3
+  - E4
+  - E5
+  - E6
+  - GATE
+  - S1
 experiment_plans:
   E1:
     task_id: T14
