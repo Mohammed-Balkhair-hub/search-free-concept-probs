@@ -215,6 +215,7 @@ def main() -> None:
     out = root / TABLES
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     plot(root / FIGURE, auroc, fpr, plan, target_fpr)
+    sys.stdout.reconfigure(encoding="utf-8")  # the tables contain "→"; the Windows console default is cp1252
     print(f"wrote {TABLES} and {FIGURE}")
     print(table[["pair", "estimator", "auroc_in", "auroc_transferred", "loss", "fpr_target"]].to_string(index=False))
     print(f"acceptance (c): max |diff| {worst:.3g}, {len(off)} above tolerance")

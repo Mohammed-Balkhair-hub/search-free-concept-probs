@@ -261,7 +261,7 @@ Changes to a `DECISION` in the implementation plan are recorded here.
 - **Layer: the swept layer of `qwen1.5b` (18), read from `layer_choice.json` as in E3.** Acceptance test (c) needs the same probe as E3. E5's per-dataset best layers are not used here.
 - **E6 has its own module, `probepipe.experiments.e6`.** T09's `run_setting` refuses `fit_dataset` ≠ `dataset`. E6 reuses its row selection (`select_parts`), fit (`fit_direction`), stored float32 β and threshold code, so the in-distribution rows equal E3's exactly. No gates run in E6: it measures transfer, and the source probes are E3's settings, which E3 already gated.
 - **Rows.** Each probe gives two evaluations on the `test` split of its seed: the source (in-distribution, `dataset` = `fit_dataset`) and the target (transferred, `dataset` = target, `fit_dataset` = source). Each writes `auroc`, plus `recall_at_target`, `achieved_fpr` and `thr_negatives` for `pct` / `target_fpr` / `thr`. `thr_negatives` is the source thr split's count, the split θ was set on. The target's `thr` split is never used.
-- **Ran by SA.** The card names MB as the runner; SA implemented and ran T22 on SA's machine, with MB's E3 run folders copied in for acceptance test (c).
+- **Ran by SA.** The card names MB as the runner; SA implemented and ran T22 on SA's machine, with MB's E3 run folders copied in for acceptance test (c). That run missed (c) by at most 1.7e-5 on 2 `cvlr` values (machine-dependent L-BFGS end point). **The canonical run is MB's rerun on the E3 workstation, `20261121-192427-T22-qwen1.5b-tqa-s11`**, where (c) passes exactly; the tolerance is unchanged.
 
 ## 2026-11-19 (Task T21, MB)
 
