@@ -374,7 +374,7 @@
     "n_blocks": 24,
     "near_tie": true,
     "relative_depth": 0.6666666666666666,
-    "run_id": "20261029-013158-T11-qwen0.5b-mwe-s11",
+    "run_id": "20261121-213754-T11-qwen0.5b-mwe-s11",
     "seeds": [
       11,
       22,
@@ -565,7 +565,7 @@
     "n_blocks": 28,
     "near_tie": true,
     "relative_depth": 0.6428571428571429,
-    "run_id": "20261029-011957-T11-qwen1.5b-mwe-s11",
+    "run_id": "20261121-213754-T11-qwen1.5b-mwe-s11",
     "seeds": [
       11,
       22,
