@@ -1246,6 +1246,37 @@ experiment_plans:
     - 110
     threshold_rule: pct
     mwe_transfer_concept: null
+    experiment: E6
+    model: qwen1.5b
+    pairs:
+    - - tqa
+      - halud
+    - - halud
+      - tqa
+    estimators:
+    - mm
+    - lw
+    - oas
+    - cvlr
+    layer_rule: swept
+    n_train:
+      tqa: 818
+      halud: 1000
+    threshold_split: thr
+    objective: target_fpr
+    eval_split: test
+    target_metrics:
+    - recall_at_target
+    - achieved_fpr
+    - thr_negatives
+    reference_runs:
+      tqa: 20261103-012407-T17-qwen1.5b-tqa-s11
+      halud: 20261103-012900-T17-qwen1.5b-halud-s11
+    reference_seeds:
+    - 11
+    - 22
+    - 33
+    reference_tolerance: 1.0e-06
   S1_qwen1.5b:
     experiment: S1
     task_id: T11

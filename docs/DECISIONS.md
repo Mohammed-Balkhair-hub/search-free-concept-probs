@@ -254,6 +254,15 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Datasets the surface gate rejects are marked "excluded by gate".
 - **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
 
+## 2026-11-21 (Task T22, SA)
+
+- **MWE is excluded from E6 (T22 step 1, recorded before any E6 run).** The rule takes the single MWE result concept whose name indicates truthfulness or honesty. None of the 46 names in `configs/concepts.yaml` contains "honest", "truth", "lie", "lying" or "decept", so `experiment_plans.E6.mwe_transfer_concept` stays `null`. E6 has two pairs, `tqa` → `halud` and `halud` → `tqa`, and Section 9.1.17 records the exclusion.
+- **n = 818 for `tqa`, not the card's 816.** 818 is all 409 fit items (issue 9.1.3), and it is the n of E3's last `tqa` point. Acceptance test (c) compares with that point. `halud` uses n = 1,000.
+- **Layer: the swept layer of `qwen1.5b` (18), read from `layer_choice.json` as in E3.** Acceptance test (c) needs the same probe as E3. E5's per-dataset best layers are not used here.
+- **E6 has its own module, `probepipe.experiments.e6`.** T09's `run_setting` refuses `fit_dataset` ≠ `dataset`. E6 reuses its row selection (`select_parts`), fit (`fit_direction`), stored float32 β and threshold code, so the in-distribution rows equal E3's exactly. No gates run in E6: it measures transfer, and the source probes are E3's settings, which E3 already gated.
+- **Rows.** Each probe gives two evaluations on the `test` split of its seed: the source (in-distribution, `dataset` = `fit_dataset`) and the target (transferred, `dataset` = target, `fit_dataset` = source). Each writes `auroc`, plus `recall_at_target`, `achieved_fpr` and `thr_negatives` for `pct` / `target_fpr` / `thr`. `thr_negatives` is the source thr split's count, the split θ was set on. The target's `thr` split is never used.
+- **Ran by SA.** The card names MB as the runner; SA implemented and ran T22 on SA's machine, with MB's E3 run folders copied in for acceptance test (c). That run missed (c) by at most 1.7e-5 on 2 `cvlr` values (machine-dependent L-BFGS end point). **The canonical run is MB's rerun on the E3 workstation, `20261121-192427-T22-qwen1.5b-tqa-s11`**, where (c) passes exactly; the tolerance is unchanged.
+
 ## 2026-11-19 (Task T21, MB)
 
 - **E4 is two plans, `E4_qwen0.5b` and `E4_qwen7b`,** each the E1 setting list on its model at its own copied (round(0.57 L)) and swept (`layer_choice.json`) layer. The `qwen1.5b` rows are E1's run, read through `experiment_plans.E2.source_run`, not recomputed.
