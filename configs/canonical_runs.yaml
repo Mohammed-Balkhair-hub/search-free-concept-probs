@@ -31,7 +31,7 @@ runs:
   - 20261115-225451-T20-llama8b-mwe-s11
 # Sources of results/canonical/gate_table_v1.csv (gate files, not metrics; recorded in FROZEN.json).
 gate_table:
-  build: null                                  # set to the T23 gate build run
+  build: 20261121-222401-T16-qwen1.5b-mwe-s11  # T23 gate build: clean reruns, n-axis definition
   study: 20261121-213753-T16-qwen1.5b-mwe-s11
   e1: 20261029-034653-T14-qwen1.5b-mwe-s11
   datasets:
