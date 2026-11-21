@@ -80,10 +80,16 @@ def main() -> None:
             for name, run_id in plan.reference_runs.items()
         }
         if args.limit is None:
-            table = check_reference(metrics, e3, plan, cfg)
+            table = check_reference(metrics, e3, plan, cfg, strict=False)
             table.to_csv(paths.run_dir / REFERENCE_FILE, index=False, lineterminator="\n")
-            log.info("acceptance (c): %s values equal E3, max difference %.3g", len(table), table["difference"].max())
-            print(f"acceptance (c): {len(table)} in-distribution values equal E3 (max |diff| {table['difference'].max():.3g})")
+            run.record_output(paths.run_dir / REFERENCE_FILE)
+            worst = float(table["difference"].max())
+            off = table[table["difference"] > plan.reference_tolerance]
+            log.info("acceptance (c): %s values compared with E3, max difference %.3g, %s above tolerance", len(table), worst, len(off))
+            print(f"acceptance (c): {len(table)} in-distribution values compared with E3, max |diff| {worst:.3g}")
+            if not off.empty:
+                print(off[["dataset", "estimator", "seed", "metric", "value_e6", "value_e3"]].to_string(index=False))
+                raise E6Error(f"acceptance (c) fails: {len(off)} values differ from E3 by more than {plan.reference_tolerance}")
         print(f"metrics {paths.metrics.relative_to(root).as_posix()} ({len(metrics)} rows)")
         print(f"run_id {run.run_id}")
 

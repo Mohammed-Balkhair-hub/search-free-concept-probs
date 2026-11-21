@@ -260,12 +260,15 @@ def reference_rows(e6: pd.DataFrame) -> pd.DataFrame:
     return e6[e6["dataset"] == e6["fit_dataset"]]
 
 
-def check_reference(e6: pd.DataFrame, e3: Mapping[str, pd.DataFrame], plan: E6Plan, cfg: DictConfig) -> pd.DataFrame:
+def check_reference(
+    e6: pd.DataFrame, e3: Mapping[str, pd.DataFrame], plan: E6Plan, cfg: DictConfig, strict: bool = True
+) -> pd.DataFrame:
     """T22 acceptance test (c): in-distribution rows equal E3's rows of the same n and seed.
 
     `e3` maps each source dataset to its E3 metrics table. Returns one row per
-    compared value with both values; raises if any value is missing or differs
-    by more than `reference_tolerance`.
+    compared value with both values. Raises if any value is missing, and, with
+    `strict`, if any differs by more than `reference_tolerance` (without
+    `strict` the caller writes the table first and decides).
     """
     keys = ["estimator", "seed", "threshold_rule", "threshold_split", "objective", "eval_split", "metric"]
     out = []
@@ -298,6 +301,6 @@ def check_reference(e6: pd.DataFrame, e3: Mapping[str, pd.DataFrame], plan: E6Pl
     table = pd.concat(out, ignore_index=True)
     table["difference"] = (table["value_e6"] - table["value_e3"]).abs()
     worst = float(table["difference"].max())
-    if worst > plan.reference_tolerance:
+    if strict and worst > plan.reference_tolerance:
         raise E6Error(f"in-distribution rows differ from E3 by up to {worst:.3g} (> {plan.reference_tolerance})")
     return table
