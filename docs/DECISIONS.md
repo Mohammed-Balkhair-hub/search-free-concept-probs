@@ -254,6 +254,18 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Datasets the surface gate rejects are marked "excluded by gate".
 - **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
 
+## 2026-11-21 (Task T23, MB)
+
+- **Missing and dirty runs were rerun before the freeze.** SA's E2 run and the five T16 gate runs were never shared, and the T11 sweeps for `qwen1.5b` and `qwen0.5b` had started from a dirty tree (freezing rule 2 forbids them). All were rerun on MB's workstation from clean trees:
+  - E2 `20261121-213754-T15-…`: `E2_tables.md` identical except the run ID; the PNG is byte-identical.
+  - T16 dataset runs, study and build: every gate decision and class equals SA's v1; `cvlr` statistics on `halud`/`haluqa` move by ≤ 3e-5 (machine-dependent L-BFGS end point, as in T22). Study: 0 of 200 false rejections, as before.
+  - T11 S1 sweeps `20261121-213754-T11-…`: `layer_choice.json` reproduces exactly (only run IDs change); `check_layer_choice.py` passes; E5 tables identical except run IDs.
+- **The run list is `configs/canonical_runs.yaml`** (19 runs; 223,330 rows). Not included: development runs (TinyLlama, S0, QC), timing trials, T12 extraction-noise runs and the T17 λ-choosing run (no metrics).
+- **Gate table "v2 content" (n axis).** A true rejection needs every estimator at every n of E3 (including `copylr`), in at least 2 of 3 seeds. Units E3 covers (MWE concepts, `tqa`, `halud`) are classified over E3's rows; `haluqa` and the surface gate keep the n = 1,000 rows (E3 has no `haluqa`; the surface gate has no n). The file keeps the name `gate_table_v1.csv`, as the T23 card says, with the v1 class beside it as `unit_class_n1000`. True rejections are unchanged (only `haluqa`, surface gate).
+- **The CSV keeps the order of the run list and each file's own row order**, so two machines with the same run folders write byte-identical files. `.gitattributes` already pins LF, so a checkout does not change the hash.
+- **FROZEN.json also records the gate table's SHA-256 and its sources**, beyond the fields of Section 2.4.7.
+- **The tag `v1.0-frozen` is not set yet.** It waits for TA's and SA's `python scripts/build_canonical.py verify` (T23 step 4); they need the run folders listed in `canonical_runs.yaml` from the Drive.
+
 ## 2026-11-21 (Task T22, SA)
 
 - **MWE is excluded from E6 (T22 step 1, recorded before any E6 run).** The rule takes the single MWE result concept whose name indicates truthfulness or honesty. None of the 46 names in `configs/concepts.yaml` contains "honest", "truth", "lie", "lying" or "decept", so `experiment_plans.E6.mwe_transfer_concept` stays `null`. E6 has two pairs, `tqa` → `halud` and `halud` → `tqa`, and Section 9.1.17 records the exclusion.
