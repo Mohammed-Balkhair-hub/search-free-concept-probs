@@ -41,6 +41,11 @@ figures:
     thr: "#1f77b4"
     fit: "#d62728"
   reference_line: "#444444"
+  # headline figure: the threshold condition, not the estimator, is the colour (estimators are on the x axis)
+  conditions:
+    thr: "#252525"
+    fit: "#d62728"
+    transfer: "#7b3294"
 # The gate sweep figure and tab_gates need per-seed gate decisions at every cut-off, which the frozen
 # gate_table_v1.csv (canonical cut-offs, aggregated over seeds) does not hold. They read these files,
 # whose SHA-256 is asserted before reading (T24 decision, docs/DECISIONS.md).

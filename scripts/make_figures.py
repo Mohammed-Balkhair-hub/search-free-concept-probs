@@ -57,16 +57,17 @@ from probepipe.pipeline import Plan  # noqa: E402
 from probepipe.pipeline.layers import SWEEP  # noqa: E402
 from probepipe.results.canonical import FreezeError, paths, read_frozen, sha256  # noqa: E402
 from probepipe.splits import copied_layer  # noqa: E402
-from probepipe.stats import eta_squared, format_table  # noqa: E402
+from probepipe.stats import bootstrap_mean_ci, eta_squared, format_table  # noqa: E402
+from probepipe.stats.select import concept_values  # noqa: E402
 
 MAIN_MODEL = "qwen1.5b"
 E4_MODELS = ("qwen0.5b", "qwen1.5b", "qwen7b")
 S1_MODELS = ("qwen0.5b", "qwen1.5b", "qwen7b", "llama8b")
 E3_DATASETS = ("mwe", "tqa", "halud")
-EXPERIMENTS = ("S1", "E1", "E2", "E3", "E4", "E5", "E6", "GATE", "COST")
+EXPERIMENTS = ("HEAD", "S1", "E1", "E2", "E3", "E4", "E5", "E6", "GATE", "COST")
 DATASET_NAMES = {"mwe": "MWE persona", "tqa": "TruthfulQA", "halud": "HaluEval-Dialogue", "haluqa": "HaluEval-QA"}
 MODEL_NAMES = {"qwen0.5b": "Qwen2.5-0.5B", "qwen1.5b": "Qwen2.5-1.5B", "qwen7b": "Qwen2.5-7B", "llama8b": "Llama-3.1-8B"}
-CAPTION_NAMES = {"S1": "SOne", "E1": "EOne", "E2": "ETwo", "E3": "EThree", "E4": "EFour", "E5": "EFive",
+CAPTION_NAMES = {"HEAD": "Headline", "S1": "SOne", "E1": "EOne", "E2": "ETwo", "E3": "EThree", "E4": "EFour", "E5": "EFive",
                  "E6": "ESix", "GATE": "Gate"}
 
 
@@ -421,6 +422,25 @@ def fig_e3(inp: Inputs, style, r: dict) -> str:
         band = "95% CI over concepts" if n_concepts > 1 else "± SD over seeds"
         axis.set_title(f"{DATASET_NAMES[dataset]} ({n_concepts} concept{'s' if n_concepts > 1 else ''})")
         axis.text(0.98, 0.03, f"band: {band}", transform=axis.transAxes, ha="right", va="bottom", fontsize=6.5, color="#555555")
+        wide = rows.pivot_table(index="n", columns="estimator", values="auroc")
+        gap = wide["cvlr"] - wide[inp.variant]
+        if dataset == "mwe":  # finding: the closed form matches the tuned baseline on persona concepts
+            axis.text(0.97, 0.6, f"{inp.variant} within {gap.abs().max():.3f}\nof cvlr at every n", transform=axis.transAxes,
+                      ha="right", va="center", fontsize=6.8, color=est_style(style, inp.variant)["color"])
+        if dataset == "halud":  # finding: on HaluEval the gap grows with n
+            for n in (grid[0], grid[-1]):
+                x_at = n * 1.12
+                axis.annotate("", xy=(x_at, wide.loc[n, "cvlr"]), xytext=(x_at, wide.loc[n, inp.variant]),
+                              arrowprops={"arrowstyle": "<->", "color": "#333333", "linewidth": 0.8,
+                                          "shrinkA": 0, "shrinkB": 0})
+                if n == grid[-1]:
+                    axis.text(x_at * 1.06, (wide.loc[n, "cvlr"] + wide.loc[n, inp.variant]) / 2, f"{gap[n]:.2f}",
+                              fontsize=6.8, va="center", ha="left", color="#333333")
+                else:  # below the bracket, clear of the lw line
+                    axis.text(x_at, wide.loc[n, inp.variant] - 0.004, f"{gap[n]:.2f}", fontsize=6.8, va="top", ha="center",
+                              color="#333333")
+            axis.text(0.03, 0.97, f"gap {inp.variant} → cvlr grows with n", transform=axis.transAxes, ha="left", va="top",
+                      fontsize=6.8, color="#333333")
         panel_label(axis, "abc"[index])
     axes[0].set_ylabel("AUROC on test")
     handles = [Line2D([], [], markersize=4, label=str(style.estimators[e].label), **est_style(style, e)) for e in order]
@@ -433,7 +453,9 @@ def fig_e3(inp: Inputs, style, r: dict) -> str:
             f"concepts, or $\\pm$ SD over seeds for the single-concept TruthfulQA (n up to 818) and HaluEval-Dialogue. "
             f"\\texttt{{copylr}} uses the regularisation constant copied from HaluEval-Dialogue, so it is not run there. "
             f"On MWE, \\texttt{{{inp.variant}}} $-$ \\texttt{{cvlr}} is {num(m.loc[50, 'mean_diff'], 3)} at n = 50 and "
-            f"{num(m.loc[1000, 'mean_diff'], 3)} at n = 1,000.")
+            f"{num(m.loc[1000, 'mean_diff'], 3)} at n = 1,000. On HaluEval-Dialogue the arrows mark the gap from "
+            f"\\texttt{{{inp.variant}}} to \\texttt{{cvlr}}, which grows with n (one concept, so this is an observation, "
+            f"not a test).")
 
 
 def tab_e3(inp: Inputs, style, r: dict) -> None:
@@ -494,12 +516,12 @@ def e4_results(inp: Inputs) -> dict:
     checked(match.drop(columns=["model", "class"]), cfg)
     return {"cells": pd.concat(cells, ignore_index=True), "eta": pd.DataFrame.from_dict(eta_rows, orient="index"),
             "gaps": pd.DataFrame.from_records(gaps).set_index("model"), "layers": pd.concat(layers, ignore_index=True),
-            "match": match.set_index("model")}
+            "match": match.set_index("model"), "metrics": {model: runs[model][1] for model in E4_MODELS}}
 
 
 def fig_e4(inp: Inputs, style, r: dict) -> str:
     eta, cells = r["eta"], r["cells"]
-    figure, (left, right) = plt.subplots(1, 2, figsize=(float(style.text_width_in), 2.7), gridspec_kw={"width_ratios": [1, 1.35]})
+    figure, (left, right) = plt.subplots(1, 2, figsize=(float(style.text_width_in), 2.7), gridspec_kw={"width_ratios": [1, 1.2]})
     terms = ["estimator", "layer_rule", "layer_rule:estimator", "concept", "residual"]
     labels = {"estimator": "estimator", "layer_rule": "layer rule", "layer_rule:estimator": "interaction",
               "concept": "concept", "residual": "residual"}
@@ -520,21 +542,35 @@ def fig_e4(inp: Inputs, style, r: dict) -> str:
     left.grid(axis="x", visible=False)
     left.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3, columnspacing=0.9, handlelength=1.0)
     panel_label(left, "a")
-    swept = cells[cells["layer_rule"] == "swept"]
-    estimators = list(dict.fromkeys(swept["estimator"]))
-    for k, estimator in enumerate(estimators):
-        rows = swept[swept["estimator"] == estimator].set_index("model").loc[list(E4_MODELS)]
-        s = est_style(style, estimator)
-        xk = x + (k - (len(estimators) - 1) / 2) * 0.17
-        right.errorbar(xk, rows["auroc"], yerr=[rows["auroc"] - rows["auroc_low"], rows["auroc_high"] - rows["auroc"]],
-                       fmt=s["marker"], color=s["color"], markerfacecolor=s["markerfacecolor"], markeredgecolor=s["markeredgecolor"],
-                       elinewidth=0.9, markersize=4.2, label=str(style.estimators[estimator].label))
-    layer_of = swept.groupby("model")["layer"].first()
-    right.set_xticks(x, [f"{MODEL_NAMES[m].replace('Qwen2.5-', '')} (L{layer_of[m]})" for m in E4_MODELS])
-    right.set_xlim(-0.5, len(E4_MODELS) - 0.5)
-    right.set_ylabel("AUROC on test")
+    # (b) the gap to the tuned baseline at each model's swept layer: mm closes it with size, the closed form never had it
+    for k, other in enumerate(("mm", inp.variant)):
+        values, lows, highs = [], [], []
+        for model in E4_MODELS:
+            metrics = r["metrics"][model]
+            w = {"eval_split": inp.test, "label_mode": inp.real, "layer_rule": "swept"}
+            diff = (concept_values(metrics, "auroc", {**w, "estimator": "cvlr"})
+                    - concept_values(metrics, "auroc", {**w, "estimator": other}))
+            interval = bootstrap_mean_ci(diff.to_numpy(), inp.cfg)
+            values.append(interval.mean)
+            lows.append(interval.ci_low)
+            highs.append(interval.ci_high)
+        s = est_style(style, other)
+        values, lows, highs = map(np.asarray, (values, lows, highs))
+        right.errorbar(x, values, yerr=[values - lows, highs - values], fmt=s["marker"], linestyle="-", color=s["color"],
+                       markerfacecolor=s["markerfacecolor"], markeredgecolor=s["markeredgecolor"], markersize=4.5,
+                       elinewidth=0.9, label=f"cvlr $-$ {other}")
+        for xi, value in zip(x, values):
+            right.text(xi + 0.08, value + 0.006, f"{value:.3f}", fontsize=6.5, color=s["color"],
+                       va="bottom")
+    right.axhline(0, color=str(style.reference_line), linewidth=0.8)
+    right.set_ylim(-0.03, None)
+    right.set_xticks(x, [MODEL_NAMES[m].replace("Qwen2.5-", "") for m in E4_MODELS])
+    right.set_xlim(-0.4, len(E4_MODELS) - 0.4)
+    right.set_xlabel("model size (Qwen2.5)")
+    right.set_ylabel("AUROC gap to tuned LR (cvlr)")
+    right.set_title("gap to the tuned baseline, swept layer")
     right.grid(axis="x", visible=False)
-    right.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, columnspacing=1.0)
+    right.legend(loc="upper right")
     panel_label(right, "b")
     figure.tight_layout(w_pad=2.0)
     save(figure, "fig_E4_scale", style)
@@ -542,8 +578,11 @@ def fig_e4(inp: Inputs, style, r: dict) -> str:
     fractions = ", ".join(f"{g.loc[m, 'estimator_fraction']:.0%}" for m in E4_MODELS).replace("%", "\\%")
     return (f"E4: E1 repeated on three Qwen2.5 sizes (0.5B, 1.5B, 7B), {int(cells['n'].iloc[0])} MWE concepts, n = 1,000, "
             f"3 seeds, AUROC on the test split. (a) share of the variance of seed-averaged test AUROC ($\\eta^2$, concept as "
-            f"a blocking factor). (b) concept-mean AUROC at each model's swept layer, 95\\% bootstrap CI over concepts. "
-            f"The estimator alone closes {fractions} of the \\texttt{{mm}}-to-\\texttt{{cvlr}} gap at the three sizes.")
+            f"a blocking factor); the estimator alone closes {fractions} of the \\texttt{{mm}}-at-the-copied-layer to "
+            f"\\texttt{{cvlr}}-at-the-swept-layer gap at the three sizes. (b) AUROC gap to the tuned baseline at each "
+            f"model's swept layer, mean over concepts with a 95\\% bootstrap CI: difference-in-means (\\texttt{{mm}}) closes "
+            f"much of its gap as the model grows, while the closed form (\\texttt{{{inp.variant}}}) stays about 0.01 behind "
+            f"at every size.")
 
 
 def tab_e4(inp: Inputs, style, r: dict) -> None:
@@ -698,6 +737,20 @@ def fig_e6(inp: Inputs, style, r: dict) -> str:
                               markeredgecolor=s["color"], markersize=5, elinewidth=0.8, zorder=3)
                 axis.errorbar(k + 0.15, means["out"], yerr=sds["out"], fmt=s["marker"], color=s["color"],
                               markerfacecolor=s["color"], markeredgecolor=s["color"], markersize=5, elinewidth=0.8, zorder=3)
+            moved = frame[frame["source"] == src].groupby("estimator")["out"].mean().reindex(estimators)
+            best = moved.idxmax()
+            k_best = estimators.index(best)
+            if row == 1 and moved[best] >= 4 * target:  # the worst transferred false-alarm rate
+                axis.annotate(f"{moved[best]:.2f} = {moved[best] / target:.0f}× the target", xy=(k_best + 0.15, moved[best]),
+                              xytext=(k_best - 0.6, 0.55), fontsize=6.8, ha="right", va="center",
+                              color=est_style(style, best)["color"],
+                              arrowprops={"arrowstyle": "-", "color": "#777777", "linewidth": 0.6})
+            if row == 0 and moved[best] >= 0.6:  # the most accurate probe after transfer
+                lowest = frame[(frame["source"] == src) & (frame["estimator"] == best)]["out"]
+                axis.annotate("highest AUROC\nafter transfer", xy=(k_best + 0.15, lowest.mean() - lowest.std() - 0.005),
+                              xytext=(k_best + 0.15, 0.515), fontsize=6.8, ha="center", va="bottom",
+                              color=est_style(style, best)["color"],
+                              arrowprops={"arrowstyle": "-", "color": "#777777", "linewidth": 0.6})
             if row == 0:
                 axis.axhline(0.5, color=str(style.reference_line), linestyle=":", linewidth=0.9)
                 axis.set_ylim(0.45, 1.0)
@@ -726,7 +779,8 @@ def fig_e6(inp: Inputs, style, r: dict) -> str:
             f"layer, {len(plan.seeds)} seeds (mean $\\pm$ SD over seeds), test splits. Hollow markers: in distribution; "
             f"filled: transferred. Top: AUROC (dotted: chance). Bottom: achieved FPR with the threshold set for "
             f"{target:g} on the source thr split (dashed); values below 0.001 are drawn at 0.001. The worst transferred FPR is "
-            f"{worst['_fpr_target']:.2f} (\\texttt{{{worst['estimator']}}}, {arrow}).")
+            f"{worst['_fpr_target']:.2f} (\\texttt{{{worst['estimator']}}}, {arrow}): the probe that keeps the most AUROC "
+            f"after transfer is the one whose threshold fails most.")
 
 
 def tab_e6(inp: Inputs, style, r: dict) -> None:
@@ -865,6 +919,95 @@ def tab_cost(inp: Inputs, style) -> None:
                "Estimator & " + " & ".join(f"{n:,}" for n in grid) + r" & 1,000 \\"], body, style)
 
 
+# --------------------------------------------------------------------------------------------- headline
+def fig_headline(inp: Inputs, style, e1r: dict, e2r: dict, e6r: dict) -> str:
+    """Findings 1 and 2 in one picture: AUROC barely separates the estimators, the achieved FPR does."""
+    colors = {key: str(value) for key, value in style.conditions.items()}
+    estimators = list(e1r["plan"].estimators)
+    target = float(inp.cfg.thresholds.target_fpr)
+    cells = e1r["cells"][e1r["cells"]["layer_rule"] == "swept"].set_index("estimator")
+    ctx = e2r["ctx"]
+    fpr = e2r["parts"]["fpr"]
+    fpr = fpr[fpr["rule"] == ctx.primary].set_index("estimator")
+    source = "halud"
+    auroc6 = e6r["auroc"][e6r["auroc"]["source"] == source].groupby("estimator")["out"].agg(["mean", "std"])
+    fpr6 = e6r["fpr"][e6r["fpr"]["source"] == source].groupby("estimator")["out"].agg(["mean", "std"])
+    target_name = DATASET_NAMES[[p.target.dataset for p in e6r["plan"].pairs if p.source.dataset == source][0]]
+    figure, (left, right) = plt.subplots(1, 2, figsize=(float(style.text_width_in), 2.9),
+                                         gridspec_kw={"width_ratios": [1, 1.25]})
+    x = np.arange(len(estimators))
+    offsets = {"thr": -0.2, "fit": 0.0, "transfer": 0.2}
+
+    # (a) AUROC: what papers report. It does not depend on the threshold, so one value serves both MWE rows of (b).
+    a = cells.loc[estimators]
+    left.errorbar(x - 0.1, a["auroc"], yerr=[a["auroc"] - a["auroc_low"], a["auroc_high"] - a["auroc"]], fmt="o",
+                  color=colors["thr"], markersize=5, elinewidth=0.9, label="in distribution (MWE)")
+    t = auroc6.loc[estimators]
+    left.errorbar(x + 0.1, t["mean"], yerr=t["std"], fmt="s", color=colors["transfer"], markersize=4.5, elinewidth=0.9,
+                  label="transferred")
+    strong = a.loc[[e for e in estimators if e != "mm"], "auroc"]
+    left.annotate(f"within {strong.max() - strong.min():.2f}", xy=(2, strong.max() + 0.012), ha="center", va="bottom",
+                  fontsize=7, color=colors["thr"])
+    left.plot([0.9, 3.1], [strong.max() + 0.01] * 2, color=colors["thr"], linewidth=0.8)
+    left.axhline(0.5, color=str(style.reference_line), linestyle=":", linewidth=0.9)
+    left.set_ylim(0.44, 1.04)
+    left.set_xticks(x, estimators)
+    left.set_xlim(-0.5, len(estimators) - 0.5)
+    left.grid(axis="x", visible=False)
+    left.set_ylabel("AUROC on test")
+    left.set_title("what is usually reported: ranking (AUROC)")
+    panel_label(left, "a")
+
+    # (b) the achieved FPR when the threshold promises 2%.
+    rows = [
+        ("thr", fpr["mean_thr"], fpr["mean_thr_low"], fpr["mean_thr_high"], "o", "θ on a separate split (MWE)"),
+        ("fit", fpr["mean_fit"], fpr["mean_fit_low"], fpr["mean_fit_high"], "^", "θ on the fitting data (MWE)"),
+        ("transfer", fpr6["mean"], fpr6["mean"] - fpr6["std"], fpr6["mean"] + fpr6["std"], "s",
+         f"fitted on {DATASET_NAMES[source]}, applied to {target_name}"),
+    ]
+    for key, mean, low, high, marker, label in rows:
+        mean, low, high = (series.loc[estimators].clip(lower=1e-3) for series in (mean, low, high))
+        xs = x + offsets[key]
+        right.errorbar(xs, mean, yerr=[mean - low, high - mean], fmt=marker, color=colors[key], markersize=5,
+                       elinewidth=0.9, label=label)
+        if key != "thr":
+            for xi, value in zip(xs, mean):
+                if value >= 4 * target:
+                    left_side = key == "fit"
+                    right.text(xi + (-0.07 if left_side else 0.07), value, f"{value / target:.0f}×", fontsize=6.5,
+                               color=colors[key], va="center", ha="right" if left_side else "left")
+    right.axhline(target, color=str(style.reference_line), linestyle="--", linewidth=0.9)
+    right.text(len(estimators) - 0.45, target * 0.83, f"promised {target:g}", ha="right", va="top", fontsize=6.5,
+               color=str(style.reference_line))
+    right.set_yscale("log")
+    right.yaxis.set_major_locator(FixedLocator([0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5]))
+    right.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+    right.yaxis.set_minor_locator(NullLocator())
+    right.set_ylim(0.004, 0.7)
+    right.set_xticks(x, estimators)
+    right.set_xlim(-0.5, len(estimators) - 0.5)
+    right.grid(axis="x", visible=False)
+    right.set_ylabel("achieved FPR on test (log)")
+    right.set_title("what a monitor needs: the false-alarm rate")
+    panel_label(right, "b")
+    handles = [Line2D([], [], marker=m, color=colors[k], linestyle="none", markersize=5, label=lab)
+               for k, _, _, _, m, lab in rows]
+    figure.legend(handles=handles, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.07), columnspacing=1.2)
+    figure.tight_layout(w_pad=2.0)
+    save(figure, "fig_headline", style)
+    worst_fit = fpr["mean_fit"].loc[estimators].idxmax()
+    worst_moved = fpr6["mean"].loc[estimators].idxmax()
+    return (f"Similar AUROC, very different false-alarm rates. {MODEL_NAMES[MAIN_MODEL]}, swept layer. (a) Concept-mean "
+            f"test AUROC on the {int(a['n'].iloc[0])} MWE concepts (95\\% CI over concepts, {len(e1r['seeds'])} seeds), and "
+            f"the AUROC of probes fitted on {DATASET_NAMES[source]} and applied to {target_name} (mean $\\pm$ SD over "
+            f"{len(e6r['plan'].seeds)} seeds). (b) Achieved false-positive rate on the test split when the threshold is set "
+            f"for {target:g} (rule \\texttt{{{ctx.primary}}}): on a separate split, on the probe's own fitting data, and "
+            f"carried to another dataset. Labels give the multiple of the promised rate. The threshold does not change "
+            f"AUROC, so the two MWE settings share panel (a)'s value. Fitting-data thresholds miss most for "
+            f"\\texttt{{{worst_fit}}} ({fpr.loc[worst_fit, 'mean_fit']:.2f}); after transfer the most accurate probe, "
+            f"\\texttt{{{worst_moved}}}, misses most ({fpr6.loc[worst_moved, 'mean']:.2f}).")
+
+
 # --------------------------------------------------------------------------------------------- driver
 def write_captions(captions: dict[str, str], style) -> None:
     path = ROOT / str(style.captions_file)
@@ -899,14 +1042,17 @@ def main() -> None:
     s1 = s1_curves(inp)
     if "S1" in only:
         captions["S1"] = fig_s1(inp, style)
-    e1r = e1_results(inp) if only & {"E1", "GATE"} else None
+    e1r = e1_results(inp) if only & {"E1", "GATE", "HEAD"} else None
+    e2r = e2_results(inp) if only & {"E2", "HEAD"} else None
+    e6r = e6_results(inp) if only & {"E6", "HEAD"} else None
+    if "HEAD" in only:
+        captions["HEAD"] = fig_headline(inp, style, e1r, e2r, e6r)
     if "E1" in only:
         captions["E1"] = fig_e1(inp, style, e1r)
         tab_e1(inp, style, e1r)
     if "E2" in only:
-        r = e2_results(inp)
-        captions["E2"] = fig_e2(inp, style, r)
-        tab_e2(inp, style, r)
+        captions["E2"] = fig_e2(inp, style, e2r)
+        tab_e2(inp, style, e2r)
     if "E3" in only:
         r = e3_results(inp)
         captions["E3"] = fig_e3(inp, style, r)
@@ -920,9 +1066,8 @@ def main() -> None:
         captions["E5"] = fig_e5(inp, style, r)
         tab_e5(inp, style, r)
     if "E6" in only:
-        r = e6_results(inp)
-        captions["E6"] = fig_e6(inp, style, r)
-        tab_e6(inp, style, r)
+        captions["E6"] = fig_e6(inp, style, e6r)
+        tab_e6(inp, style, e6r)
     if "GATE" in only:
         r = gate_results(inp, e1r)
         captions["GATE"] = fig_gate(inp, style, r)
