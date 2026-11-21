@@ -64,3 +64,16 @@ Computed by hand, with plain pandas filters on `results_v1.csv` and no analysis 
 - **Quote the tables, not `docs/analysis/*.md`.** They agree to the third decimal except where a value sits exactly on a rounding edge: E6 `oas` transferred AUROC is 0.512 in `tab_E6` and 0.513 in `E6.md`.
 - **Use the tables with `\input`** inside a `table` environment with `\small`, and the captions with `\caption{\captionEOne}`.
 - **The gate figure and `tab_gates` read hashed gate files besides the frozen CSV** (DECISIONS, T24). The gate table records only canonical cut-offs, aggregated over seeds.
+
+## 6. Story figures (added after the first merge)
+
+The per-experiment figures held every finding, but the most important one, the contrast between AUROC and the false-alarm rate, was split across E1 and E2. Added, all from the frozen file:
+
+| Figure | What it now shows |
+|---|---|
+| `fig_headline.pdf` (new, Figure 1 candidate) | (a) AUROC: `lw`, `oas`, `cvlr` within 0.02 in distribution. (b) Achieved FPR at a 2% promise: on target with θ on a separate split; 11–18× with θ on the fitting data; up to 15× after transfer, worst for the most accurate probe (`cvlr`). |
+| `fig_E4_scale.pdf` | Panel (b) is now the gap to `cvlr` per model size: `mm` 0.231 → 0.158 → 0.110, `oas` about 0.01 at every size |
+| `fig_E3_nsweep.pdf` | MWE: "`oas` within 0.012 of `cvlr` at every n"; HaluEval-D: bracketed gap 0.03 → 0.08 |
+| `fig_E6_transfer.pdf` | Marks "highest AUROC after transfer" and "0.30 = 15× the target" on the same probe (`cvlr`) |
+
+Each was rendered and inspected. Label collisions (headline multiples, E4 values on the zero line, E3 "0.03" on the `lw` line, the E6 leader line through an error bar) were fixed and re-checked. The captions compile, nothing overflows, and the 18 outputs are byte-identical on rerun.
