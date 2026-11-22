@@ -43,7 +43,7 @@ figures:
   reference_line: "#444444"
   # headline figure: the threshold condition, not the estimator, is the colour (estimators are on the x axis)
   conditions:
-    thr: "#252525"
+    thr: "#9a9a9a"
     fit: "#d62728"
     transfer: "#7b3294"
 # The gate sweep figure and tab_gates need per-seed gate decisions at every cut-off, which the frozen

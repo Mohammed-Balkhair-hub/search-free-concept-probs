@@ -77,3 +77,15 @@ The per-experiment figures held every finding, but the most important one, the c
 | `fig_E6_transfer.pdf` | Marks "highest AUROC after transfer" and "0.30 = 15× the target" on the same probe (`cvlr`) |
 
 Each was rendered and inspected. Label collisions (headline multiples, E4 values on the zero line, E3 "0.03" on the `lw` line, the E6 leader line through an error bar) were fixed and re-checked. The captions compile, nothing overflows, and the 18 outputs are byte-identical on rerun.
+
+## 7. Familiar chart types
+
+The three less conventional figures now use standard forms. Each was re-inspected after the change.
+
+| Figure | Before | Now |
+|---|---|---|
+| `fig_headline.pdf` | dot plot | grouped bar charts with error bars: AUROC (in distribution vs transferred) and achieved FPR on a log axis (θ on a separate split, on the fitting data, moved to another dataset), with the multiple of the 2% promise above the failing bars |
+| `fig_E2_trap.pdf` | strip plot with median ticks | box plots per estimator (θ on thr vs on fit), concepts overlaid as dots |
+| `fig_E6_transfer.pdf` | dumbbells | grouped bars (in distribution vs transferred), mean ± SD over seeds |
+
+One colour code across these figures: grey = correct use, red = θ on the fitting data, purple = transferred. Line plots with CI bands (S1, E3, E5, E4b), stacked bars (E4a, gate) and points with CIs (E1) were already standard and are unchanged.

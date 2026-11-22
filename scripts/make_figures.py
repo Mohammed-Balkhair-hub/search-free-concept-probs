@@ -146,6 +146,29 @@ def log_fpr_axis(axis, ticks: list[float], floor: float, top: float) -> None:
     axis.set_ylim(floor / 1.25, top)
 
 
+def grouped_bars(axis, estimators: list[str], series: list[tuple], width: float = 0.26, log: bool = False) -> None:
+    """Grouped bars with error bars: `series` = [(label, color, means, lows, highs), ...], one bar per estimator each."""
+    x = np.arange(len(estimators))
+    for k, (label, color, means, lows, highs) in enumerate(series):
+        xs = x + (k - (len(series) - 1) / 2) * width
+        means, lows, highs = (np.asarray(v, dtype=float) for v in (means, lows, highs))
+        axis.bar(xs, means, width * 0.92, color=color, edgecolor="white", linewidth=0.5, label=label,
+                 bottom=None, zorder=2)
+        axis.errorbar(xs, means, yerr=[means - lows, highs - means], fmt="none", ecolor="#333333", elinewidth=0.8,
+                      capsize=2, zorder=3)
+    axis.set_xticks(x, estimators)
+    axis.set_xlim(-0.55, len(estimators) - 0.45)
+    axis.grid(axis="x", visible=False)
+
+
+def log_axis(axis, ticks: list[float], low: float, high: float) -> None:
+    axis.set_yscale("log")
+    axis.yaxis.set_major_locator(FixedLocator(ticks))
+    axis.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+    axis.yaxis.set_minor_locator(NullLocator())
+    axis.set_ylim(low, high)
+
+
 def panel_label(axis, letter: str) -> None:
     axis.text(-0.09, 1.02, f"({letter})", transform=axis.transAxes, ha="right", va="bottom", fontweight="bold")
 
@@ -329,39 +352,48 @@ def e2_results(inp: Inputs) -> dict:
 
 def fig_e2(inp: Inputs, style, r: dict) -> str:
     ctx, metrics, fpr = r["ctx"], r["metrics"], r["parts"]["fpr"]
+    colors = {ctx.thr: str(style.conditions.thr), ctx.fit: str(style.conditions.fit)}
+    labels = {ctx.thr: "θ set on a separate split (thr)", ctx.fit: "θ set on the fitting data"}
     rules = ctx.trap_rules
     figure, axes = plt.subplots(1, len(rules), figsize=(float(style.text_width_in), 2.7), sharey=True)
     rng = np.random.default_rng(0)
+    floor = 1e-3
     for index, (axis, rule) in enumerate(zip(np.atleast_1d(axes), rules)):
         for k, estimator in enumerate(ctx.estimators):
             for split, offset in ((ctx.thr, -0.19), (ctx.fit, 0.19)):
                 values = e2.concept_values(metrics, "achieved_fpr", ctx.fpr_where(ctx.layer_rule, estimator, rule, split))
-                values = values.clip(lower=1e-3)
-                x = k + offset + rng.uniform(-0.07, 0.07, values.size)
-                color = str(style.splits[split])
-                axis.scatter(x, values, s=6, alpha=0.45, color=color, linewidths=0, zorder=2)
-                axis.plot([k + offset - 0.13, k + offset + 0.13], [values.median()] * 2, color=color, linewidth=2.2,
-                          solid_capstyle="butt", zorder=3)
+                values = values.clip(lower=floor).to_numpy()
+                box = axis.boxplot(values, positions=[k + offset], widths=0.32, patch_artist=True, showfliers=False,
+                                   medianprops={"color": "black", "linewidth": 1.1}, whiskerprops={"linewidth": 0.8},
+                                   capprops={"linewidth": 0.8}, boxprops={"linewidth": 0.8})
+                box["boxes"][0].set_facecolor(colors[split])
+                box["boxes"][0].set_alpha(0.75)
+                axis.scatter(k + offset + rng.uniform(-0.09, 0.09, values.size), values, s=4, color="black", alpha=0.35,
+                             linewidths=0, zorder=3)
         axis.axhline(ctx.target, color=str(style.reference_line), linestyle="--", linewidth=0.9, zorder=1)
-        log_fpr_axis(axis, [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5], 1e-3, 0.65)
+        log_axis(axis, [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5], floor / 1.3, 0.65)
+        axis.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: "≤0.001" if v <= floor else f"{v:g}"))
         axis.set_xticks(range(len(ctx.estimators)), ctx.estimators)
+        axis.set_xlim(-0.6, len(ctx.estimators) - 0.4)
         axis.grid(axis="x", visible=False)
         axis.set_title(f"threshold rule {rule}")
         panel_label(axis, "ab"[index])
     np.atleast_1d(axes)[0].set_ylabel("achieved FPR on test (log)")
-    handles = [Line2D([], [], color=str(style.splits[ctx.thr]), linewidth=2.2, label="θ set on the separate thr split"),
-               Line2D([], [], color=str(style.splits[ctx.fit]), linewidth=2.2, label="θ set on the fitting data (fit split)"),
-               Line2D([], [], color=str(style.reference_line), linestyle="--", linewidth=0.9, label=f"target FPR {ctx.target:g}")]
+    handles = [matplotlib.patches.Patch(facecolor=colors[s], alpha=0.75, edgecolor="black", linewidth=0.6, label=labels[s])
+               for s in (ctx.thr, ctx.fit)]
+    handles.append(Line2D([], [], color=str(style.reference_line), linestyle="--", linewidth=0.9,
+                          label=f"target FPR {ctx.target:g}"))
     figure.legend(handles=handles, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.07))
     figure.tight_layout()
     save(figure, "fig_E2_trap", style)
     pct = fpr[fpr["rule"] == ctx.primary].set_index("estimator")
     ratios = ", ".join(f"\\texttt{{{e}}} {pct.loc[e, 'inflation_ratio']:.1f}$\\times$" for e in ctx.estimators)
     return (f"E2: the calibration trap on {MODEL_NAMES[MAIN_MODEL]}, swept layer, {int(fpr['n'].iloc[0])} MWE concepts, "
-            f"{len(r['seeds'])} seeds, target FPR {ctx.target:g} (dashed). Each dot is one concept (mean over seeds) on the "
-            f"test split; bars are medians. Blue: threshold set on the separate thr split; red: set on the data the probe "
-            f"was fitted on. Mean achieved FPR, fit relative to thr, rule \\texttt{{{ctx.primary}}}: {ratios}. "
-            f"Values below 0.001 (no false positive among the test negatives) are drawn at 0.001.")
+            f"{len(r['seeds'])} seeds, target FPR {ctx.target:g} (dashed). Box plots of the achieved false-positive rate on "
+            f"the test split per concept (mean over seeds; boxes: quartiles and median, whiskers: 1.5 IQR; dots: concepts). "
+            f"Grey: threshold set on the separate thr split; red: set on the data the probe was fitted on. Mean achieved FPR, "
+            f"fit relative to thr, rule \\texttt{{{ctx.primary}}}: {ratios}. Values below 0.001 (no false positive among the "
+            f"test negatives) are drawn at 0.001.")
 
 
 def tab_e2(inp: Inputs, style, r: dict) -> None:
@@ -720,52 +752,44 @@ def e6_results(inp: Inputs) -> dict:
 def fig_e6(inp: Inputs, style, r: dict) -> str:
     plan, target = r["plan"], float(inp.cfg.thresholds.target_fpr)
     pairs = list(plan.pairs)
-    figure, axes = plt.subplots(2, len(pairs), figsize=(float(style.text_width_in), 4.0), sharex=True)
     estimators = list(plan.estimators)
+    colors = {"in": str(style.conditions.thr), "out": str(style.conditions.transfer)}
+    figure, axes = plt.subplots(2, len(pairs), figsize=(float(style.text_width_in), 4.1), sharex=True)
+    floor = 1e-3
     for column, pair in enumerate(pairs):
         src, tgt = pair.source.dataset, pair.target.dataset
-        for row, (frame, label) in enumerate(((r["auroc"], "AUROC on test"), (r["fpr"], "achieved FPR on test (log)"))):
+        for row, frame in enumerate((r["auroc"], r["fpr"])):
             axis = axes[row, column]
-            for k, estimator in enumerate(estimators):
-                sub = frame[(frame["source"] == src) & (frame["estimator"] == estimator)]
-                s = est_style(style, estimator)
-                values = {side: sub[side].clip(lower=1e-3) if row else sub[side] for side in ("in", "out")}
-                means = {side: values[side].mean() for side in values}
-                sds = {side: values[side].std() for side in values}
-                axis.plot([k - 0.15, k + 0.15], [means["in"], means["out"]], color=s["color"], linewidth=1.0, zorder=2)
-                axis.errorbar(k - 0.15, means["in"], yerr=sds["in"], fmt=s["marker"], color=s["color"], markerfacecolor="white",
-                              markeredgecolor=s["color"], markersize=5, elinewidth=0.8, zorder=3)
-                axis.errorbar(k + 0.15, means["out"], yerr=sds["out"], fmt=s["marker"], color=s["color"],
-                              markerfacecolor=s["color"], markeredgecolor=s["color"], markersize=5, elinewidth=0.8, zorder=3)
-            moved = frame[frame["source"] == src].groupby("estimator")["out"].mean().reindex(estimators)
+            sub = frame[frame["source"] == src]
+            series = []
+            for side, label in (("in", f"in distribution ({DATASET_NAMES[src]} test)"), ("out", "transferred")):
+                values = sub.groupby("estimator")[side]
+                means = values.mean().reindex(estimators)
+                sds = values.std().reindex(estimators)
+                if row:
+                    means = means.clip(lower=floor)
+                lows = (means - sds).clip(lower=floor) if row else means - sds
+                series.append((label, colors[side], means, lows, means + sds))
+            grouped_bars(axis, estimators, series, width=0.36)
+            moved = series[1][2]
             best = moved.idxmax()
             k_best = estimators.index(best)
-            if row == 1 and moved[best] >= 4 * target:  # the worst transferred false-alarm rate
-                axis.annotate(f"{moved[best]:.2f} = {moved[best] / target:.0f}× the target", xy=(k_best + 0.15, moved[best]),
-                              xytext=(k_best - 0.6, 0.55), fontsize=6.8, ha="right", va="center",
-                              color=est_style(style, best)["color"],
-                              arrowprops={"arrowstyle": "-", "color": "#777777", "linewidth": 0.6})
-            if row == 0 and moved[best] >= 0.6:  # the most accurate probe after transfer
-                lowest = frame[(frame["source"] == src) & (frame["estimator"] == best)]["out"]
-                axis.annotate("highest AUROC\nafter transfer", xy=(k_best + 0.15, lowest.mean() - lowest.std() - 0.005),
-                              xytext=(k_best + 0.15, 0.515), fontsize=6.8, ha="center", va="bottom",
-                              color=est_style(style, best)["color"],
-                              arrowprops={"arrowstyle": "-", "color": "#777777", "linewidth": 0.6})
             if row == 0:
                 axis.axhline(0.5, color=str(style.reference_line), linestyle=":", linewidth=0.9)
-                axis.set_ylim(0.45, 1.0)
+                axis.set_ylim(0.4, 1.0)
                 axis.set_title(f"{DATASET_NAMES[src]} → {DATASET_NAMES[tgt]}")
             else:
                 axis.axhline(target, color=str(style.reference_line), linestyle="--", linewidth=0.9)
-                log_fpr_axis(axis, [0.003, 0.01, 0.02, 0.05, 0.1, 0.3, 0.6], 1e-3, 0.75)
-            axis.set_xticks(range(len(estimators)), estimators)
-            axis.set_xlim(-0.5, len(estimators) - 0.5)
-            axis.grid(axis="x", visible=False)
+                log_axis(axis, [0.001, 0.003, 0.01, 0.02, 0.05, 0.1, 0.3, 0.6], floor, 0.9)
+                axis.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: "≤0.001" if v <= floor else f"{v:g}"))
+                if moved[best] >= 4 * target:
+                    axis.text(k_best + 0.18, series[1][4][best] * 1.12, f"{moved[best] / target:.0f}× target", ha="center",
+                              va="bottom", fontsize=6.8, color=colors["out"])
             if column == 0:
-                axis.set_ylabel(label)
+                axis.set_ylabel("AUROC on test" if row == 0 else "achieved FPR on test (log)")
             panel_label(axis, "abcd"[row * len(pairs) + column])
-    handles = [Line2D([], [], marker="o", color="#555555", markerfacecolor="white", linestyle="none", label="in distribution (source test split)"),
-               Line2D([], [], marker="o", color="#555555", linestyle="none", label="transferred (target test split)"),
+    handles = [matplotlib.patches.Patch(color=colors["in"], label="in distribution (source test split)"),
+               matplotlib.patches.Patch(color=colors["out"], label="transferred (target test split)"),
                Line2D([], [], color=str(style.reference_line), linestyle=":", linewidth=0.9, label="chance AUROC"),
                Line2D([], [], color=str(style.reference_line), linestyle="--", linewidth=0.9, label=f"target FPR {target:g}")]
     figure.legend(handles=handles, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.04))
@@ -775,12 +799,11 @@ def fig_e6(inp: Inputs, style, r: dict) -> str:
     worst = t.loc[t["_fpr_target"].idxmax()]
     arrow = worst["pair"].replace("→", r"$\rightarrow$")
     return (f"E6: a probe and its threshold fitted on one dataset (left of the arrow) and applied to another, "
-            f"{MODEL_NAMES[MAIN_MODEL]}, swept "
-            f"layer, {len(plan.seeds)} seeds (mean $\\pm$ SD over seeds), test splits. Hollow markers: in distribution; "
-            f"filled: transferred. Top: AUROC (dotted: chance). Bottom: achieved FPR with the threshold set for "
-            f"{target:g} on the source thr split (dashed); values below 0.001 are drawn at 0.001. The worst transferred FPR is "
-            f"{worst['_fpr_target']:.2f} (\\texttt{{{worst['estimator']}}}, {arrow}): the probe that keeps the most AUROC "
-            f"after transfer is the one whose threshold fails most.")
+            f"{MODEL_NAMES[MAIN_MODEL]}, swept layer, {len(plan.seeds)} seeds; bars: mean, error bars: $\\pm$ SD over seeds; "
+            f"test splits. Grey: in distribution; purple: transferred. Top: AUROC (dotted: chance). Bottom: achieved FPR with "
+            f"the threshold set for {target:g} on the source thr split (dashed); values below 0.001 are drawn at 0.001. The "
+            f"worst transferred FPR is {worst['_fpr_target']:.2f} (\\texttt{{{worst['estimator']}}}, {arrow}): the probe "
+            f"that keeps the most AUROC after transfer is the one whose threshold fails most.")
 
 
 def tab_e6(inp: Inputs, style, r: dict) -> None:
@@ -921,91 +944,69 @@ def tab_cost(inp: Inputs, style) -> None:
 
 # --------------------------------------------------------------------------------------------- headline
 def fig_headline(inp: Inputs, style, e1r: dict, e2r: dict, e6r: dict) -> str:
-    """Findings 1 and 2 in one picture: AUROC barely separates the estimators, the achieved FPR does."""
+    """Findings 1 and 2 as grouped bars: AUROC barely separates the estimators, the achieved FPR does."""
     colors = {key: str(value) for key, value in style.conditions.items()}
     estimators = list(e1r["plan"].estimators)
     target = float(inp.cfg.thresholds.target_fpr)
-    cells = e1r["cells"][e1r["cells"]["layer_rule"] == "swept"].set_index("estimator")
+    cells = e1r["cells"][e1r["cells"]["layer_rule"] == "swept"].set_index("estimator").loc[estimators]
     ctx = e2r["ctx"]
     fpr = e2r["parts"]["fpr"]
-    fpr = fpr[fpr["rule"] == ctx.primary].set_index("estimator")
+    fpr = fpr[fpr["rule"] == ctx.primary].set_index("estimator").loc[estimators]
     source = "halud"
-    auroc6 = e6r["auroc"][e6r["auroc"]["source"] == source].groupby("estimator")["out"].agg(["mean", "std"])
-    fpr6 = e6r["fpr"][e6r["fpr"]["source"] == source].groupby("estimator")["out"].agg(["mean", "std"])
     target_name = DATASET_NAMES[[p.target.dataset for p in e6r["plan"].pairs if p.source.dataset == source][0]]
+    auroc6 = e6r["auroc"][e6r["auroc"]["source"] == source].groupby("estimator")["out"].agg(["mean", "std"]).loc[estimators]
+    fpr6 = e6r["fpr"][e6r["fpr"]["source"] == source].groupby("estimator")["out"].agg(["mean", "std"]).loc[estimators]
     figure, (left, right) = plt.subplots(1, 2, figsize=(float(style.text_width_in), 2.9),
-                                         gridspec_kw={"width_ratios": [1, 1.25]})
-    x = np.arange(len(estimators))
-    offsets = {"thr": -0.2, "fit": 0.0, "transfer": 0.2}
-
-    # (a) AUROC: what papers report. It does not depend on the threshold, so one value serves both MWE rows of (b).
-    a = cells.loc[estimators]
-    left.errorbar(x - 0.1, a["auroc"], yerr=[a["auroc"] - a["auroc_low"], a["auroc_high"] - a["auroc"]], fmt="o",
-                  color=colors["thr"], markersize=5, elinewidth=0.9, label="in distribution (MWE)")
-    t = auroc6.loc[estimators]
-    left.errorbar(x + 0.1, t["mean"], yerr=t["std"], fmt="s", color=colors["transfer"], markersize=4.5, elinewidth=0.9,
-                  label="transferred")
-    strong = a.loc[[e for e in estimators if e != "mm"], "auroc"]
-    left.annotate(f"within {strong.max() - strong.min():.2f}", xy=(2, strong.max() + 0.012), ha="center", va="bottom",
-                  fontsize=7, color=colors["thr"])
-    left.plot([0.9, 3.1], [strong.max() + 0.01] * 2, color=colors["thr"], linewidth=0.8)
+                                         gridspec_kw={"width_ratios": [1, 1.3]})
+    grouped_bars(left, estimators, [
+        ("in distribution (MWE)", colors["thr"], cells["auroc"], cells["auroc_low"], cells["auroc_high"]),
+        (f"transferred ({DATASET_NAMES[source]} → {target_name})", colors["transfer"], auroc6["mean"],
+         auroc6["mean"] - auroc6["std"], auroc6["mean"] + auroc6["std"]),
+    ], width=0.36)
     left.axhline(0.5, color=str(style.reference_line), linestyle=":", linewidth=0.9)
-    left.set_ylim(0.44, 1.04)
-    left.set_xticks(x, estimators)
-    left.set_xlim(-0.5, len(estimators) - 0.5)
-    left.grid(axis="x", visible=False)
+    left.set_ylim(0.4, 1.0)
     left.set_ylabel("AUROC on test")
-    left.set_title("what is usually reported: ranking (AUROC)")
+    left.set_title("ranking quality (AUROC)")
+    left.legend(loc="upper center", bbox_to_anchor=(0.5, -0.11), ncol=1)
     panel_label(left, "a")
-
-    # (b) the achieved FPR when the threshold promises 2%.
-    rows = [
-        ("thr", fpr["mean_thr"], fpr["mean_thr_low"], fpr["mean_thr_high"], "o", "θ on a separate split (MWE)"),
-        ("fit", fpr["mean_fit"], fpr["mean_fit_low"], fpr["mean_fit_high"], "^", "θ on the fitting data (MWE)"),
-        ("transfer", fpr6["mean"], fpr6["mean"] - fpr6["std"], fpr6["mean"] + fpr6["std"], "s",
-         f"fitted on {DATASET_NAMES[source]}, applied to {target_name}"),
-    ]
-    for key, mean, low, high, marker, label in rows:
-        mean, low, high = (series.loc[estimators].clip(lower=1e-3) for series in (mean, low, high))
-        xs = x + offsets[key]
-        right.errorbar(xs, mean, yerr=[mean - low, high - mean], fmt=marker, color=colors[key], markersize=5,
-                       elinewidth=0.9, label=label)
-        if key != "thr":
-            for xi, value in zip(xs, mean):
-                if value >= 4 * target:
-                    left_side = key == "fit"
-                    right.text(xi + (-0.07 if left_side else 0.07), value, f"{value / target:.0f}×", fontsize=6.5,
-                               color=colors[key], va="center", ha="right" if left_side else "left")
-    right.axhline(target, color=str(style.reference_line), linestyle="--", linewidth=0.9)
-    right.text(len(estimators) - 0.45, target * 0.83, f"promised {target:g}", ha="right", va="top", fontsize=6.5,
-               color=str(style.reference_line))
-    right.set_yscale("log")
-    right.yaxis.set_major_locator(FixedLocator([0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5]))
-    right.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
-    right.yaxis.set_minor_locator(NullLocator())
-    right.set_ylim(0.004, 0.7)
-    right.set_xticks(x, estimators)
-    right.set_xlim(-0.5, len(estimators) - 0.5)
-    right.grid(axis="x", visible=False)
+    grouped_bars(right, estimators, [
+        ("θ on a separate split (MWE)", colors["thr"], fpr["mean_thr"], fpr["mean_thr_low"], fpr["mean_thr_high"]),
+        ("θ on the fitting data (MWE)", colors["fit"], fpr["mean_fit"], fpr["mean_fit_low"], fpr["mean_fit_high"]),
+        ("θ moved to another dataset", colors["transfer"], fpr6["mean"], (fpr6["mean"] - fpr6["std"]).clip(lower=0.005),
+         fpr6["mean"] + fpr6["std"]),
+    ], width=0.27)
+    right.axhline(target, color=str(style.reference_line), linestyle="--", linewidth=0.9, zorder=4,
+                  label=f"promised FPR {target:g}")
+    x = np.arange(len(estimators))
+    for k, (means, highs, color) in enumerate(((fpr["mean_fit"], fpr["mean_fit_high"], colors["fit"]),
+                                               (fpr6["mean"], fpr6["mean"] + fpr6["std"], colors["transfer"]))):
+        for xi, mean, high in zip(x + k * 0.27, means, highs):
+            if mean >= 4 * target:
+                right.text(xi, high * 1.1, f"{mean / target:.0f}×", ha="center", va="bottom", fontsize=6.5, color=color)
+    log_axis(right, [0.01, 0.02, 0.05, 0.1, 0.2, 0.5], 0.008, 1.1)
     right.set_ylabel("achieved FPR on test (log)")
-    right.set_title("what a monitor needs: the false-alarm rate")
+    right.set_title("false-alarm rate at a 2% promise")
+    handles, labels = right.get_legend_handles_labels()
+    order = [labels.index(name) for name in labels if not name.startswith("promised")] +         [labels.index(name) for name in labels if name.startswith("promised")]
+    right.legend([handles[i] for i in order], [labels[i] for i in order], loc="upper center", bbox_to_anchor=(0.5, -0.11),
+                 ncol=2, columnspacing=1.0)
     panel_label(right, "b")
-    handles = [Line2D([], [], marker=m, color=colors[k], linestyle="none", markersize=5, label=lab)
-               for k, _, _, _, m, lab in rows]
-    figure.legend(handles=handles, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.07), columnspacing=1.2)
     figure.tight_layout(w_pad=2.0)
     save(figure, "fig_headline", style)
-    worst_fit = fpr["mean_fit"].loc[estimators].idxmax()
-    worst_moved = fpr6["mean"].loc[estimators].idxmax()
+    worst_fit = fpr["mean_fit"].idxmax()
+    worst_moved = fpr6["mean"].idxmax()
+    strong = cells.loc[[e for e in estimators if e != "mm"], "auroc"]
     return (f"Similar AUROC, very different false-alarm rates. {MODEL_NAMES[MAIN_MODEL]}, swept layer. (a) Concept-mean "
-            f"test AUROC on the {int(a['n'].iloc[0])} MWE concepts (95\\% CI over concepts, {len(e1r['seeds'])} seeds), and "
-            f"the AUROC of probes fitted on {DATASET_NAMES[source]} and applied to {target_name} (mean $\\pm$ SD over "
+            f"test AUROC on the {int(cells['n'].iloc[0])} MWE concepts (95\\% CI over concepts, {len(e1r['seeds'])} seeds; "
+            f"\\texttt{{lw}}, \\texttt{{oas}} and \\texttt{{cvlr}} within {strong.max() - strong.min():.2f}), and the AUROC "
+            f"of probes fitted on {DATASET_NAMES[source]} and applied to {target_name} (mean $\\pm$ SD over "
             f"{len(e6r['plan'].seeds)} seeds). (b) Achieved false-positive rate on the test split when the threshold is set "
-            f"for {target:g} (rule \\texttt{{{ctx.primary}}}): on a separate split, on the probe's own fitting data, and "
-            f"carried to another dataset. Labels give the multiple of the promised rate. The threshold does not change "
-            f"AUROC, so the two MWE settings share panel (a)'s value. Fitting-data thresholds miss most for "
-            f"\\texttt{{{worst_fit}}} ({fpr.loc[worst_fit, 'mean_fit']:.2f}); after transfer the most accurate probe, "
-            f"\\texttt{{{worst_moved}}}, misses most ({fpr6.loc[worst_moved, 'mean']:.2f}).")
+            f"for {target:g} (rule \\texttt{{{ctx.primary}}}, dashed): on a separate split, on the probe's own fitting data, "
+            f"and carried from {DATASET_NAMES[source]} to {target_name}. The threshold does not change AUROC, so the two MWE "
+            f"bars of (b) share the grey AUROC bar of (a). Fitting-data thresholds miss most for \\texttt{{{worst_fit}}} "
+            f"({fpr.loc[worst_fit, 'mean_fit']:.2f}, {fpr.loc[worst_fit, 'mean_fit'] / target:.0f}$\\times$ the promise); "
+            f"after transfer the most accurate probe, \\texttt{{{worst_moved}}}, misses most ({fpr6.loc[worst_moved, 'mean']:.2f}, "
+            f"{fpr6.loc[worst_moved, 'mean'] / target:.0f}$\\times$).")
 
 
 # --------------------------------------------------------------------------------------------- driver
