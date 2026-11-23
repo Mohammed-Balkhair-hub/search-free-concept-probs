@@ -1,7 +1,7 @@
 """Task T24: every report figure and table, from the frozen results file only.
 
     python scripts/make_figures.py            # all figures (PDF + PNG preview), tables and captions
-    python scripts/make_figures.py --only E1  # one experiment (S1, E1 ... E6, GATE, COST)
+    python scripts/make_figures.py --only E1  # one group (HEAD, FIND, S1, E1 ... E6, GATE, COST)
 
 Reads `results/canonical/results_v1.csv` through `read_frozen`, which asserts the
 SHA-256 recorded in `FROZEN.json` (acceptance test (a)); the gate table's hash is
@@ -58,17 +58,18 @@ from probepipe.pipeline.layers import SWEEP  # noqa: E402
 from probepipe.results.canonical import FreezeError, paths, read_frozen, sha256  # noqa: E402
 from probepipe.splits import copied_layer  # noqa: E402
 from probepipe.stats import bootstrap_mean_ci, eta_squared, format_table  # noqa: E402
-from probepipe.stats.select import concept_values  # noqa: E402
+from probepipe.stats.select import concept_values, filter_rows  # noqa: E402
 
 MAIN_MODEL = "qwen1.5b"
 E4_MODELS = ("qwen0.5b", "qwen1.5b", "qwen7b")
 S1_MODELS = ("qwen0.5b", "qwen1.5b", "qwen7b", "llama8b")
 E3_DATASETS = ("mwe", "tqa", "halud")
-EXPERIMENTS = ("HEAD", "S1", "E1", "E2", "E3", "E4", "E5", "E6", "GATE", "COST")
-DATASET_NAMES = {"mwe": "MWE persona", "tqa": "TruthfulQA", "halud": "HaluEval-Dialogue", "haluqa": "HaluEval-QA"}
+EXPERIMENTS = ("HEAD", "FIND", "S1", "E1", "E2", "E3", "E4", "E5", "E6", "GATE", "COST")
+DATASET_NAMES = {"mwe": "MWE", "tqa": "TruthfulQA", "halud": "HaluEval-Dialogue", "haluqa": "HaluEval-QA"}
 MODEL_NAMES = {"qwen0.5b": "Qwen2.5-0.5B", "qwen1.5b": "Qwen2.5-1.5B", "qwen7b": "Qwen2.5-7B", "llama8b": "Llama-3.1-8B"}
 CAPTION_NAMES = {"HEAD": "Headline", "S1": "SOne", "E1": "EOne", "E2": "ETwo", "E3": "EThree", "E4": "EFour", "E5": "EFive",
-                 "E6": "ESix", "GATE": "Gate"}
+                 "E6": "ESix", "GATE": "Gate", "F1": "FindAlarms", "F2": "FindLearning", "F3": "FindNuisance",
+                 "F4": "FindLayers"}
 
 
 # --------------------------------------------------------------------------------------------- inputs
@@ -1009,6 +1010,425 @@ def fig_headline(inp: Inputs, style, e1r: dict, e2r: dict, e6r: dict) -> str:
             f"{fpr6.loc[worst_moved, 'mean'] / target:.0f}$\\times$).")
 
 
+# --------------------------------------------------------------------------------------------- findings
+def families(inp: Inputs) -> dict[str, str]:
+    """Concept -> family (`persona` or `advanced-ai-risk`), from the concept registry in base.yaml."""
+    return {str(entry.name): str(entry.group) for entry in inp.cfg.concepts.entries}
+
+
+def family_name(style, group: str, n: int | None = None) -> str:
+    label = str(style.families[group].label)
+    return label if n is None else f"{label} ({n} concepts)"
+
+
+def in_family(values: pd.Series, fam: dict[str, str], group: str) -> pd.Series:
+    return values[[fam[concept] == group for concept in values.index]]
+
+
+def family_ci(values: pd.Series, fam: dict[str, str], group: str, cfg):
+    return bootstrap_mean_ci(in_family(values, fam, group).to_numpy(), cfg)
+
+
+def fig_find_alarms(inp: Inputs, style, e1r: dict, e2r: dict) -> str:
+    """Finding 1: probes that tie on AUROC do not tie as alarms."""
+    ctx, metrics, fam = e2r["ctx"], e2r["metrics"], families(inp)
+    estimators = list(ctx.estimators)
+    target, floor = float(ctx.target), 0.004
+    e1m = inp.experiment("E1")
+    auroc = {e: concept_values(e1m, "auroc", {"eval_split": inp.test, "label_mode": inp.real, "layer_rule": ctx.layer_rule,
+                                              "estimator": e}) for e in estimators}
+    fpr = {split: {e: e2.concept_values(metrics, "achieved_fpr", ctx.fpr_where(ctx.layer_rule, e, ctx.primary, split))
+                   for e in estimators} for split in (ctx.thr, ctx.fit)}
+    figure, (left, right) = plt.subplots(1, 2, figsize=(float(style.text_width_in), 3.05),
+                                         gridspec_kw={"width_ratios": [1.12, 1]})
+    # (a) every concept: ranking quality against the real false-alarm rate with the threshold set on the fitting data
+    strong = [e for e in estimators if e != "mm"]
+    band = (min(auroc[e].mean() for e in strong), max(auroc[e].mean() for e in strong))
+    left.axvspan(*band, color="#e4e4e4", zorder=0, linewidth=0)
+    left.annotate(f"lw, oas, cvlr: mean AUROC\nwithin {band[1] - band[0]:.2f} (grey band)", xy=(band[0], 0.0062),
+                  xytext=(band[0] - 0.03, 0.0062), ha="right", va="center", fontsize=6.6, color="#444444", linespacing=1.25,
+                  arrowprops={"arrowstyle": "-", "color": "#777777", "linewidth": 0.6})
+    for e in estimators:
+        s = est_style(style, e)
+        x, y = auroc[e], fpr[ctx.fit][e].reindex(auroc[e].index)
+        left.scatter(x, y.clip(lower=floor), s=11, marker=s["marker"], facecolors=s["markerfacecolor"], edgecolors=s["color"],
+                     linewidths=0.6, alpha=0.5, zorder=2)
+    for e in estimators:
+        s = est_style(style, e)
+        x, y = auroc[e].mean(), fpr[ctx.fit][e].mean()
+        left.scatter([x], [y], s=62, marker=s["marker"], facecolors=s["markerfacecolor"], edgecolors="black", linewidths=1.0,
+                     zorder=5)
+        label = f"{e}: FPR {y:.2f} = {y / target:.0f}× the promise"
+        line = {"arrowstyle": "-", "color": s["color"], "linewidth": 0.7, "shrinkB": 5}
+        if e == "mm":  # on the promise: label under the line, clear of the other probes
+            left.annotate(label, xy=(x, y), xytext=(0.69, 0.0105), ha="center", va="center", fontsize=7, color=s["color"],
+                          fontweight="bold", zorder=6, arrowprops=line)
+        else:
+            left.annotate(label, xy=(x, y), xytext=(0.515, y), ha="left", va="center", fontsize=7, color=s["color"],
+                          fontweight="bold", zorder=6, arrowprops=line)
+    left.axhline(target, color=str(style.reference_line), linestyle="--", linewidth=0.9, zorder=1)
+    log_axis(left, [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0], floor / 1.15, 1.0)
+    left.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"≤{floor:g}" if v <= floor else f"{v:g}"))
+    left.yaxis.set_major_locator(FixedLocator([floor, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]))
+    left.set_xlim(0.5, 1.012)
+    left.set_xlabel("AUROC on test (ranking quality)")
+    left.set_ylabel("real FPR on test (log)")
+    left.set_title("threshold set on the fitting data, per concept")
+    panel_label(left, "a")
+    # (b) the same in both concept families, against a threshold set on a separate split
+    groups = [g for g in style.families if any(v == g for v in fam.values())]
+    colors = {ctx.thr: str(style.conditions.thr), ctx.fit: str(style.conditions.fit)}
+    x = np.arange(len(estimators))
+    width = 0.2
+    bars = [(split, group) for split in (ctx.thr, ctx.fit) for group in groups]
+    tops = {e: [] for e in estimators}
+    for k, (split, group) in enumerate(bars):
+        intervals = [family_ci(fpr[split][e], fam, group, inp.cfg) for e in estimators]
+        means = np.array([i.mean for i in intervals])
+        lows, highs = np.array([i.ci_low for i in intervals]), np.array([i.ci_high for i in intervals])
+        xs = x + (k - (len(bars) - 1) / 2) * width
+        hatch = "////" if group != groups[0] else None
+        right.bar(xs, means, width * 0.92, color=colors[split], edgecolor="white", linewidth=0.5, hatch=hatch, zorder=2)
+        right.errorbar(xs, means, yerr=[means - lows, highs - means], fmt="none", ecolor="#333333", elinewidth=0.8, capsize=1.6,
+                       zorder=3)
+        if split == ctx.fit:
+            for e, xi, mean, high in zip(estimators, xs, means, highs):
+                tops[e].append((xi, mean, high))
+    for e, pair in tops.items():
+        if max(mean for _, mean, _ in pair) >= 1.5 * target:
+            right.text(np.mean([xi for xi, _, _ in pair]), max(high for _, _, high in pair) * 1.12,
+                       " | ".join(f"{mean / target:.0f}×" for _, mean, _ in pair), ha="center", va="bottom", fontsize=6.8,
+                       color=colors[ctx.fit], fontweight="bold")
+    right.axhline(target, color=str(style.reference_line), linestyle="--", linewidth=0.9, zorder=4)
+    log_axis(right, [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0], 0.008, 1.0)
+    right.set_xticks(x, estimators)
+    right.set_xlim(-0.55, len(estimators) - 0.45)
+    right.grid(axis="x", visible=False)
+    right.set_ylabel("real FPR on test (log)")
+    right.set_title("the same in both concept families")
+    counts = {g: sum(v == g for c, v in fam.items() if c in auroc[estimators[0]].index) for g in groups}
+    handles = [matplotlib.patches.Patch(facecolor=colors[ctx.thr], label="θ on a separate split"),
+               matplotlib.patches.Patch(facecolor=colors[ctx.fit], label="θ on the fitting data"),
+               matplotlib.patches.Patch(facecolor="white", edgecolor="#555555", linewidth=0.6,
+                                        label=family_name(style, groups[0], counts[groups[0]])),
+               matplotlib.patches.Patch(facecolor="white", edgecolor="#555555", linewidth=0.6, hatch="////",
+                                        label=family_name(style, groups[1], counts[groups[1]])),
+               Line2D([], [], color=str(style.reference_line), linestyle="--", linewidth=0.9, label=f"promised FPR {target:g}")]
+    right.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2, columnspacing=1.0, handlelength=1.4)
+    panel_label(right, "b")
+    figure.tight_layout(w_pad=1.6)
+    save(figure, "fig_F1_alarms", style)
+    ratios = ", ".join(f"\\texttt{{{e}}} {fpr[ctx.fit][e].mean() / target:.0f}$\\times$" for e in estimators)
+    return (f"Finding 1: probes that tie on AUROC do not tie as alarms. {MODEL_NAMES[MAIN_MODEL]}, swept layer, "
+            f"{len(auroc[estimators[0]])} MWE concepts, n = 1,000, {len(e2r['seeds'])} seeds, test split, threshold rule "
+            f"\\texttt{{{ctx.primary}}} for a promised false-positive rate of {target:g} (dashed). (a) Each small marker is one "
+            f"concept (mean over seeds): its test AUROC against the false-positive rate it really gives when the threshold is "
+            f"set on the data the probe was fitted on; large markers with a black edge are the means over concepts. The grey band spans the "
+            f"mean AUROC of \\texttt{{lw}}, \\texttt{{oas}} and \\texttt{{cvlr}} ({band[1] - band[0]:.2f} wide). Mean real FPR "
+            f"as a multiple of the promise: {ratios}. Values below {floor:g} are drawn at {floor:g}. (b) Mean real FPR per "
+            f"concept family (95\\% bootstrap CI over concepts) with the threshold on a separate split (grey) and on the "
+            f"fitting data (red); the numbers above the red bars are multiples of the promise, persona first and AI-risk second.")
+
+
+def fig_find_learning(inp: Inputs, style) -> str:
+    """Finding 2: on AI-risk concepts the closed-form probe stops learning while its formula shrinkage falls as 1/n."""
+    cfg, fam = inp.cfg, families(inp)
+    metrics = inp.experiment("E3")
+    metrics = metrics[metrics["dataset"] == "mwe"]
+    grid = list(Plan.from_config(cfg, "E3_mwe").n_grid)
+    order = ["lw", "oas", "cvlr", "copylr"]
+    groups = ["advanced-ai-risk", "persona"]
+    base = {"eval_split": inp.test, "label_mode": inp.real}
+
+    def curve(metric: str, estimator: str, group: str, extra: dict) -> pd.DataFrame:
+        rows = []
+        for n in grid:
+            values = concept_values(metrics, metric, {**base, **extra, "estimator": estimator, "n_target": n})
+            interval = family_ci(values, fam, group, cfg)
+            rows.append({"n": n, "mean": interval.mean, "low": interval.ci_low, "high": interval.ci_high,
+                         "median": float(in_family(values, fam, group).median()), "concepts": interval.n})
+        return pd.DataFrame(rows).set_index("n")
+
+    recall = {(g, e): curve("recall_at_target", e, g, {"threshold_split": inp.thr}) for g in groups for e in order}
+    auroc = {(g, e): curve("auroc", e, g, {}) for g in groups for e in ("oas", "cvlr", "copylr")}
+    lam = {(g, e): curve("lambda_used", e, g, {}) for g in groups for e in ("lw", "oas")}
+    figure, axes = plt.subplots(1, 3, figsize=(float(style.text_width_in), 2.75), gridspec_kw={"width_ratios": [1, 1, 0.95]})
+    for index, (axis, group) in enumerate(zip(axes[:2], groups)):
+        for e in order:
+            s, c = est_style(style, e), recall[(group, e)]
+            axis.plot(c.index, c["mean"], linestyle=s["linestyle"], color=s["color"], marker=s["marker"], markersize=3.8,
+                      markerfacecolor=s["markerfacecolor"], markeredgecolor=s["markeredgecolor"], markeredgewidth=0.7,
+                      linewidth=1.5)
+        axis.set_xscale("log")
+        axis.set_xticks(grid, [f"{n:,}" for n in grid])
+        axis.xaxis.set_minor_locator(NullLocator())
+        axis.set_xlim(grid[0] / 1.25, grid[-1] * 2.1)
+        axis.set_ylim(0.6, 0.96)
+        axis.set_xlabel("n training rows")
+        axis.set_title(family_name(style, group, int(recall[(group, "oas")]["concepts"].iloc[0])))
+        # the gain from 20× more data, and the gap left at the largest n
+        tuned, closed = recall[(group, "cvlr")]["mean"], recall[(group, "oas")]["mean"]
+        x_at = grid[-1] * 1.22
+        last = tuned[grid[-1]] - closed[grid[-1]]
+        if last >= 0.04:
+            axis.annotate("", xy=(x_at, tuned[grid[-1]]), xytext=(x_at, closed[grid[-1]]),
+                          arrowprops={"arrowstyle": "<->", "color": "#333333", "linewidth": 0.8, "shrinkA": 0, "shrinkB": 0})
+            x_at *= 1.08
+        axis.text(x_at, (tuned[grid[-1]] + closed[grid[-1]]) / 2, f"gap\n{last:.2f}", fontsize=6.8, va="center", ha="left",
+                  color="#333333", linespacing=1.2)
+        gains = (f"gain from n = {grid[0]} to {grid[-1]:,}\n"
+                 f"tuned LR (cvlr): {tuned[grid[-1]] - tuned[grid[0]]:+.2f}\n"
+                 f"closed form (oas): {closed[grid[-1]] - closed[grid[0]]:+.2f}")
+        axis.text(0.97, 0.04, gains, transform=axis.transAxes, ha="right", va="bottom", fontsize=6.6, color="#333333",
+                  linespacing=1.35)
+        panel_label(axis, "ab"[index])
+    axes[0].set_ylabel("recall at 2% FPR on test")
+    axes[1].tick_params(labelleft=False)
+    # (c) the shrinkage the formulas choose
+    axis = axes[2]
+    for group in groups:
+        color = str(style.families[group].color)
+        for e in ("oas", "lw"):
+            s, c = est_style(style, e), lam[(group, e)]
+            axis.plot(c.index, c["median"], linestyle=s["linestyle"], color=color, marker=s["marker"], markersize=3.4,
+                      markerfacecolor="white" if e == "lw" else color, markeredgecolor=color, markeredgewidth=0.7)
+    ends = {(g, e): lam[(g, e)]["median"][grid[-1]] for g in groups for e in ("oas", "lw")}
+    for (g, e), value in ends.items():
+        twin = ends[(g, "lw" if e == "oas" else "oas")]
+        if max(value, twin) / min(value, twin) < 1.5:  # the two formulas coincide: one label for both
+            if e == "lw":
+                continue
+            text = f"{family_name(style, g)}:\noas ≈ lw"
+        else:
+            text = f"{family_name(style, g)}:\n{e}"
+        axis.text(grid[-1] * 1.4, value, text, fontsize=6.6, color=str(style.families[g].color), va="center", ha="left",
+                  linespacing=1.15)
+    anchor = lam[("advanced-ai-risk", "oas")]["median"]
+    ns = np.array([grid[0], grid[-1]], dtype=float)
+    axis.plot(ns, anchor[grid[0]] * 2.4 * grid[0] / ns, color="#777777", linestyle=":", linewidth=1.0)
+    axis.text(grid[2], anchor[grid[0]] * 2.4 * grid[0] / grid[2] * 1.25, "slope 1/n", fontsize=6.6, color="#555555", ha="left",
+              va="bottom")
+    axis.set_xscale("log")
+    axis.set_yscale("log")
+    axis.set_xticks(grid, [f"{n:,}" if n != grid[-2] else "" for n in grid])
+    axis.xaxis.set_minor_locator(NullLocator())
+    axis.set_xlim(grid[0] / 1.25, grid[-1] * 5.4)
+    axis.set_ylim(1e-4, 1.0)
+    axis.set_xlabel("n training rows")
+    axis.set_ylabel("shrinkage λ chosen by the formula (log)")
+    axis.set_title("more data, less shrinkage")
+    panel_label(axis, "c")
+    handles = [Line2D([], [], markersize=4, label=str(style.estimators[e].label), **est_style(style, e)) for e in order]
+    figure.legend(handles=handles, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.07))
+    figure.tight_layout(w_pad=1.0)
+    save(figure, "fig_F2_learning", style)
+    g = "advanced-ai-risk"
+    top = {**base, "threshold_split": inp.thr, "n_target": grid[-1]}
+    paired = in_family(concept_values(metrics, "recall_at_target", {**top, "estimator": "cvlr"})
+                       - concept_values(metrics, "recall_at_target", {**top, "estimator": "oas"}), fam, g)
+    paired_ci = bootstrap_mean_ci(paired.to_numpy(), cfg)
+    a_closed, a_tuned, a_copy = (auroc[(g, e)]["mean"] for e in ("oas", "cvlr", "copylr"))
+    lam_oas = lam[(g, "oas")]["median"]
+    return (f"Finding 2: the closed-form probe stops learning. {MODEL_NAMES[MAIN_MODEL]}, swept layer, {len(inp.experiment('E3')['seed'].unique())} "
+            f"seeds, test split, means over concepts. (a, b) Recall at a 2\\% false-positive rate "
+            f"(threshold on the thr split) against the number of training rows, for the {int(recall[(g, 'oas')]['concepts'].iloc[0])} "
+            f"AI-risk and the {int(recall[('persona', 'oas')]['concepts'].iloc[0])} persona concepts; the gap is "
+            f"\\texttt{{cvlr}} $-$ \\texttt{{oas}} at n = {grid[-1]:,}. On AI-risk concepts that gap is {paired_ci.mean:.3f} "
+            f"[95\\% bootstrap CI over concepts {paired_ci.ci_low:.3f}, {paired_ci.ci_high:.3f}], with \\texttt{{cvlr}} ahead "
+            f"in {int((paired > 0).sum())} of {len(paired)} concepts. There the AUROC of \\texttt{{oas}} "
+            f"goes from {a_closed[grid[0]]:.3f} to {a_closed[grid[-1]]:.3f}, that of \\texttt{{cvlr}} from {a_tuned[grid[0]]:.3f} "
+            f"to {a_tuned[grid[-1]]:.3f}, and \\texttt{{copylr}} (a fixed, copied constant, no search) reaches "
+            f"{a_copy[grid[-1]]:.3f}. \\texttt{{mm}} is not drawn. (c) Median over concepts of the shrinkage the Ledoit--Wolf "
+            f"and OAS formulas choose: it falls about as 1/n (dotted), on AI-risk concepts from {lam_oas[grid[0]]:.2f} to "
+            f"{lam_oas[grid[-1]]:.3f} for \\texttt{{oas}}.")
+
+
+def fig_find_nuisance(inp: Inputs, style) -> str:
+    """Finding 3: a 2% imbalance of the answer token in the fitting split cuts mass-mean; other probes do not move."""
+    fam = families(inp)
+    spec = inp.style.nuisance
+    counts = {int(seed): int(n) for seed, n in spec.yes_matching_fit.items()}
+    half = int(spec.fit_items) // 2
+    seeds = sorted(counts, key=counts.get)
+    xs = [counts[s] for s in seeds]
+    where = {"eval_split": inp.test, "label_mode": inp.real, "layer_rule": "swept"}
+
+    def by_seed(model: str, estimator: str, group: str) -> pd.DataFrame:
+        metrics = inp.experiment("E1") if model == MAIN_MODEL else inp.experiment("E4")
+        rows = filter_rows(metrics[metrics["model"] == model], "auroc", {**where, "estimator": estimator})
+        rows = rows[[fam[c] == group for c in rows["concept"]]]
+        table = rows.pivot_table(index="concept", columns="seed", values="value")
+        if sorted(table.columns) != sorted(counts):
+            raise SystemExit(f"finding 3 needs seeds {sorted(counts)}, found {sorted(table.columns)}")
+        return table[seeds]
+
+    figure, (left, right) = plt.subplots(1, 2, figsize=(float(style.text_width_in), 2.95),
+                                         gridspec_kw={"width_ratios": [1.15, 1]})
+    # (a) every persona concept on the main model
+    mm = by_seed(MAIN_MODEL, "mm", "persona")
+    s = est_style(style, "mm")
+    for concept in mm.index:
+        left.plot(xs, mm.loc[concept], color=s["color"], linewidth=0.6, alpha=0.3, zorder=2)
+    left.plot(xs, mm.mean(), color=s["color"], marker="o", markersize=5, linewidth=2.0, zorder=4)
+    for x, value in zip(xs, mm.mean()):
+        left.text(x, value - 0.032, f"{value:.2f}", ha="center", va="top", fontsize=7.5, color=s["color"], fontweight="bold",
+                  zorder=5, bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.8, "pad": 0.6})
+    means = {"mm": mm.mean()}
+    for e in ("oas", "cvlr"):
+        table = by_seed(MAIN_MODEL, e, "persona")
+        means[e] = table.mean()
+        se = est_style(style, e)
+        left.plot(xs, table.mean(), color=se["color"], marker=se["marker"], markersize=4, linewidth=1.3, zorder=4)
+    left.text(xs[0] + 0.25, 1.012, "oas and cvlr: 0.99 on every split", fontsize=6.8, color="#333333", va="bottom", ha="left")
+    left.text(xs[-1] + 1.8, 0.325, f"thin lines: the {len(mm)} persona concepts", fontsize=6.6, color=s["color"], ha="right",
+              va="bottom")
+    left.plot([half, half], [0.56, 1.0], color=str(style.reference_line), linestyle=":", linewidth=0.9, zorder=1)
+    left.set_ylim(0.3, 1.06)
+    left.set_yticks([0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    left.set_ylabel("AUROC on test")
+    left.set_title(f"{MODEL_NAMES[MAIN_MODEL]}, persona concepts")
+    left.legend(handles=[Line2D([], [], markersize=4, label=str(style.estimators[e].label), **est_style(style, e))
+                         for e in ("mm", "oas", "cvlr")], loc="lower left", ncol=1, borderaxespad=0.3)
+    panel_label(left, "a")
+    # (b) three model sizes; AI-risk concepts, read at a token that is the same for both answers, as the control
+    lines = {}
+    for model in E4_MODELS:
+        color = str(style.models[model])
+        for group, linestyle, marker in (("persona", "-", "o"), ("advanced-ai-risk", "--", "s")):
+            values = by_seed(model, "mm", group).mean()
+            lines[(model, group)] = values
+            right.plot(xs, values, color=color, linestyle=linestyle, marker=marker, markersize=3.6, linewidth=1.3,
+                       markerfacecolor=color if group == "persona" else "white", markeredgecolor=color, markeredgewidth=0.8)
+    right.plot([half, half], [0.62, 1.0], color=str(style.reference_line), linestyle=":", linewidth=0.9, zorder=1)
+    right.set_ylim(0.3, 1.06)
+    right.set_yticks([0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    right.tick_params(labelleft=False)
+    right.set_title("mass-mean (mm) on three model sizes")
+    handles = [Line2D([], [], color=str(style.models[m]), linewidth=1.6, label=MODEL_NAMES[m].replace("Qwen2.5-", "")) for m in E4_MODELS]
+    handles += [Line2D([], [], color="#555555", marker="o", markersize=3.6, linestyle="-", label="persona (answer token read)"),
+                Line2D([], [], color="#555555", marker="s", markersize=3.6, markerfacecolor="white", linestyle="--",
+                       label="AI-risk (same token read)")]
+    right.legend(handles=handles, loc="lower left", ncol=1, borderaxespad=0.3, handlelength=2.2)
+    panel_label(right, "b")
+    for axis in (left, right):
+        axis.set_xticks(xs, [f"{x}\n(seed {seed})" for x, seed in zip(xs, seeds)])
+        axis.set_xlim(xs[0] - 2.2, xs[-1] + 2.2)
+        axis.grid(axis="x", visible=False)
+    figure.supxlabel(f"items whose matching answer is “Yes”, among the {int(spec.fit_items)} fitting items ({half} = balanced)",
+                     fontsize=float(style.font_size), y=0.045)
+    figure.tight_layout(w_pad=1.4, rect=(0, 0.03, 1, 1))
+    save(figure, "fig_F3_nuisance", style)
+    best = {seed: means["mm"][seed] for seed in seeds}
+    balanced = [s_ for s_ in seeds if counts[s_] == half][0]
+    others = ", ".join(f"{best[s_]:.3f} at {counts[s_]}" for s_ in seeds if s_ != balanced)
+    wins = int((mm.idxmax(axis=1) == balanced).sum())
+    sizes = "; ".join(f"{MODEL_NAMES[m].replace('Qwen2.5-', '')} {lines[(m, 'persona')][balanced]:.2f} against "
+                      + " and ".join(f"{lines[(m, 'persona')][s_]:.2f}" for s_ in seeds if s_ != balanced) for m in E4_MODELS)
+    return (f"Finding 3: mass-mean and a 2\\% imbalance of the answer token. Test AUROC at the swept layer, n = 1,000, by seed. "
+            f"Every persona concept shares one split per seed, so the {int(spec.fit_items)} fitting items hold "
+            f"{', '.join(str(x) for x in xs)} items whose matching answer is ``Yes'' (seeds {', '.join(str(s_) for s_ in seeds)}). "
+            f"(a) {MODEL_NAMES[MAIN_MODEL]}, {len(mm)} persona concepts: thin lines are the concepts, thick lines the means. "
+            f"\\texttt{{mm}} scores {best[balanced]:.3f} on the balanced split and {others}; the balanced split is its best in "
+            f"{wins} of {len(mm)} concepts. \\texttt{{oas}} and \\texttt{{cvlr}} do not move "
+            f"({means['oas'].min():.3f}--{means['oas'].max():.3f} and {means['cvlr'].min():.3f}--{means['cvlr'].max():.3f}). "
+            f"(b) Mean \\texttt{{mm}} AUROC on three model sizes ({sizes}). Dashed: the AI-risk concepts on the same seeds, "
+            f"where the probe reads a token that is the same for both answers; they do not move. The three seeds are one "
+            f"shared split each, not independent draws per concept.")
+
+
+def fig_find_layers(inp: Inputs, style, e1r: dict) -> str:
+    """Finding 4: whether the layer matters depends on the concept family."""
+    cfg, fam = inp.cfg, families(inp)
+    groups = ["persona", "advanced-ai-risk"]
+    e5_rows = inp.experiment("E5")
+    e5_rows = e5_rows[(e5_rows["dataset"] == "mwe") & (e5_rows["model"] == MAIN_MODEL)]
+    layers = sorted(int(v) for v in e5_rows["layer"].unique())
+    cells = e1r["cells"].groupby("layer_rule")["layer"].first()
+    copied, swept = int(cells["copied"]), int(cells["swept"])
+    curves = {}
+    for group in groups:
+        rows = []
+        for layer in layers:
+            values = concept_values(e5_rows, "auroc", {"estimator": inp.variant, "layer": layer, "label_mode": inp.real})
+            interval = family_ci(values, fam, group, cfg)
+            rows.append({"layer": layer, "mean": interval.mean, "low": interval.ci_low, "high": interval.ci_high, "n": interval.n})
+        curves[group] = pd.DataFrame(rows).set_index("layer")
+    figure, (left, right) = plt.subplots(1, 2, figsize=(float(style.text_width_in), 2.95),
+                                         gridspec_kw={"width_ratios": [1.5, 1]})
+    for group in groups:
+        color, c = str(style.families[group].color), curves[group]
+        left.plot(c.index, c["mean"], color=color, linewidth=1.6, marker="o", markersize=2.6,
+                  label=family_name(style, group, int(c["n"].iloc[0])))
+        left.fill_between(c.index, c["low"], c["high"], color=color, alpha=0.15, linewidth=0)
+    for layer, linestyle, name in ((copied, "--", "copied"), (swept, "-", "swept")):
+        left.axvline(layer, color=str(style.reference_line), linestyle=linestyle, linewidth=0.9, zorder=1,
+                     label=f"{name} layer of E1 ({layer})")
+    risk, persona = curves["advanced-ai-risk"]["mean"], curves["persona"]["mean"]
+    window = 6
+    rise = risk.diff().rolling(window).sum()
+    top = int(rise.idxmax())
+    start = top - window
+    left.axvspan(start, top, color=str(style.families["advanced-ai-risk"].color), alpha=0.07, linewidth=0, zorder=0)
+    left.text(start - 0.5, 0.895, f"AI-risk: {risk[start]:.2f} → {risk[top]:.2f}\nfrom layer {start} to {top}", fontsize=7,
+              ha="right", va="center", color=str(style.families["advanced-ai-risk"].color), fontweight="bold", linespacing=1.3)
+    left.text(layers[0] - 0.3, 1.028, f"persona: {persona[layers[0]]:.2f} at layer {layers[0]}", fontsize=7, ha="left",
+              va="top", color=str(style.families["persona"].color), fontweight="bold")
+    left.set_xlim(0.3, layers[-1] + 0.7)
+    left.set_ylim(0.52, 1.035)
+    left.set_yticks([0.6, 0.7, 0.8, 0.9, 1.0])
+    left.set_xticks([1, 4, 8, 12, 16, 20, 24, 28])
+    left.set_xlabel(f"layer of {MODEL_NAMES[MAIN_MODEL]}")
+    left.set_ylabel(f"AUROC on thr ({inp.variant})")
+    left.set_title("where each family becomes linearly readable")
+    left.legend(loc="lower left", borderaxespad=0.4)
+    panel_label(left, "a")
+    # (b) the tuned probe at the two layers of E1, per concept
+    e1m = inp.experiment("E1")
+    recall = {rule: concept_values(e1m, "recall_at_target", {"eval_split": inp.test, "label_mode": inp.real, "layer_rule": rule,
+                                                             "estimator": "cvlr", "threshold_split": inp.thr})
+              for rule in ("copied", "swept")}
+    ends = {}
+    for group in groups:
+        color = str(style.families[group].color)
+        a, b = in_family(recall["copied"], fam, group), in_family(recall["swept"], fam, group)
+        for concept in a.index:
+            right.plot([0, 1], [a[concept], b[concept]], color=color, linewidth=0.6, alpha=0.3, zorder=2)
+        right.plot([0, 1], [a.mean(), b.mean()], color=color, linewidth=2.2, marker="o", markersize=5, zorder=4)
+        ends[group] = (a.mean(), b.mean())
+    # value labels, pushed apart where the two families end close together
+    for side, x, ha in ((0, -0.06, "right"), (1, 1.06, "left")):
+        values = {group: ends[group][side] for group in groups}
+        gap = values["persona"] - values["advanced-ai-risk"]
+        shift = max(0.0, (0.05 - abs(gap)) / 2) * (1 if gap >= 0 else -1)
+        for group, sign in (("persona", 1), ("advanced-ai-risk", -1)):
+            right.text(x, values[group] + sign * shift, f"{values[group]:.2f}", ha=ha, va="center", fontsize=7.5,
+                       fontweight="bold", color=str(style.families[group].color))
+    right.set_xticks([0, 1], [f"copied\nlayer {copied}", f"swept\nlayer {swept}"])
+    right.set_xlim(-0.42, 1.42)
+    right.set_ylim(0.0, 1.03)
+    right.set_ylabel("recall at 2% FPR on test (cvlr)")
+    right.set_title("two layers apart, tuned probe")
+    right.grid(axis="x", visible=False)
+    right.legend(handles=[Line2D([], [], color=str(style.families[g].color), linewidth=2.0, marker="o", markersize=4,
+                                 label=f"{family_name(style, g)}: mean") for g in groups]
+                 + [Line2D([], [], color="#888888", linewidth=0.6, label="one concept")],
+                 loc="lower right", borderaxespad=0.4)
+    panel_label(right, "b")
+    figure.tight_layout(w_pad=1.6)
+    save(figure, "fig_F4_layers", style)
+    seeds = len(e5_rows["seed"].unique())
+    return (f"Finding 4: whether the layer matters depends on the concept family. {MODEL_NAMES[MAIN_MODEL]}, {seeds} seeds. "
+            f"(a) Mean \\texttt{{{inp.variant}}} AUROC on the thr split at every layer (E5; bands: 95\\% bootstrap CI over "
+            f"concepts) for the {int(curves['persona']['n'].iloc[0])} persona and the "
+            f"{int(curves['advanced-ai-risk']['n'].iloc[0])} AI-risk concepts. Persona concepts are readable from layer "
+            f"{layers[0]} ({persona[layers[0]]:.2f}); AI-risk concepts rise from {risk[start]:.2f} at layer {start} to "
+            f"{risk[top]:.2f} at layer {top} (shaded). Dashed and solid lines: the copied and swept layers of E1. (b) Recall "
+            f"at a 2\\% false-positive rate on the test split for \\texttt{{cvlr}} at those two layers (E1, n = 1,000, "
+            f"threshold on the thr split); thin lines are concepts, thick lines the family means: persona "
+            f"{ends['persona'][0]:.2f} to {ends['persona'][1]:.2f}, AI-risk {ends['advanced-ai-risk'][0]:.2f} to "
+            f"{ends['advanced-ai-risk'][1]:.2f}.")
+
+
 # --------------------------------------------------------------------------------------------- driver
 def write_captions(captions: dict[str, str], style) -> None:
     path = ROOT / str(style.captions_file)
@@ -1043,11 +1463,16 @@ def main() -> None:
     s1 = s1_curves(inp)
     if "S1" in only:
         captions["S1"] = fig_s1(inp, style)
-    e1r = e1_results(inp) if only & {"E1", "GATE", "HEAD"} else None
-    e2r = e2_results(inp) if only & {"E2", "HEAD"} else None
+    e1r = e1_results(inp) if only & {"E1", "GATE", "HEAD", "FIND"} else None
+    e2r = e2_results(inp) if only & {"E2", "HEAD", "FIND"} else None
     e6r = e6_results(inp) if only & {"E6", "HEAD"} else None
     if "HEAD" in only:
         captions["HEAD"] = fig_headline(inp, style, e1r, e2r, e6r)
+    if "FIND" in only:
+        captions["F1"] = fig_find_alarms(inp, style, e1r, e2r)
+        captions["F2"] = fig_find_learning(inp, style)
+        captions["F3"] = fig_find_nuisance(inp, style)
+        captions["F4"] = fig_find_layers(inp, style, e1r)
     if "E1" in only:
         captions["E1"] = fig_e1(inp, style, e1r)
         tab_e1(inp, style, e1r)

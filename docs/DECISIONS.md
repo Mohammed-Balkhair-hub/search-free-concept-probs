@@ -254,6 +254,13 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Datasets the surface gate rejects are marked "excluded by gate".
 - **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
 
+## 2026-11-23 (Task T24, finding figures, MB)
+
+- **Results are shown per concept family.** The 40 MWE concepts are 25 persona concepts (answers " Yes" / " No", read at the answer token) and 15 advanced-AI-risk concepts (answers " (A)" / " (B)", read at the closing bracket, which is the same token for both answers). The family is the `group` of each concept in `configs/base.yaml`. The four finding figures split by it; the dataset is now labelled "MWE", not "MWE persona".
+- **Figure F3 uses three constants that are not in the frozen file.** The number of Yes-matching items among the 500 fit items of every 1,000-item persona concept is 250, 241 and 257 for seeds 11, 22 and 33. They are stored in `configs/figures.yaml` (`nuisance`) and recounted from the MWE manifests by `tests/test_make_figures.py`.
+- **The three seeds are not independent across concepts.** Every 1,000-item concept gets the same split per seed, so a seed is one shared split. This is a limit of the design and is stated in the caption of F3.
+- **F2 draws means without between-concept bands.** The comparison between estimators is paired within a concept, so a band over concepts overstates the overlap. The caption gives the paired difference with its bootstrap CI.
+
 ## 2026-11-21 (Task T24, MB)
 
 - **One script, `scripts/make_figures.py`, writes all 8 figures, the 8 tables and `report/figures/captions.tex`.** It reads `results_v1.csv` only through `read_frozen`, which asserts the SHA-256 in `FROZEN.json`. It also checks the gate table's hash. Every number comes from the functions of `scripts/analyse_E*.py`, applied to the frozen rows.

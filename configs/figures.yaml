@@ -46,6 +46,16 @@ figures:
     thr: "#9a9a9a"
     fit: "#d62728"
     transfer: "#7b3294"
+  # finding figures: the two MWE concept families (the `group` of each concept in base.yaml)
+  families:
+    persona: {color: "#1b9e77", label: persona}
+    advanced-ai-risk: {color: "#c2185b", label: AI-risk}
+# Finding figure F3: the number of Yes-matching items among the 500 fit items of every 1,000-item persona
+# concept, per seed. Counted from data/manifests/mwe/{rows,splits_s*}.parquet; tests/test_make_figures.py
+# recounts them when the manifests are present.
+nuisance:
+  fit_items: 500
+  yes_matching_fit: {11: 250, 22: 241, 33: 257}
 # The gate sweep figure and tab_gates need per-seed gate decisions at every cut-off, which the frozen
 # gate_table_v1.csv (canonical cut-offs, aggregated over seeds) does not hold. They read these files,
 # whose SHA-256 is asserted before reading (T24 decision, docs/DECISIONS.md).
