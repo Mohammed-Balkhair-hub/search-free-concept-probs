@@ -46,6 +46,7 @@ figures:
     thr: "#9a9a9a"
     fit: "#d62728"
     transfer: "#7b3294"
+    ranking: "#5b6b7b"                     # AUROC bars of finding figure F1 (a)
   # finding figures: the two MWE concept families (the `group` of each concept in base.yaml)
   families:
     persona: {color: "#1b9e77", label: persona}

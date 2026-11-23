@@ -1033,52 +1033,48 @@ def fig_find_alarms(inp: Inputs, style, e1r: dict, e2r: dict) -> str:
     """Finding 1: probes that tie on AUROC do not tie as alarms."""
     ctx, metrics, fam = e2r["ctx"], e2r["metrics"], families(inp)
     estimators = list(ctx.estimators)
-    target, floor = float(ctx.target), 0.004
+    target = float(ctx.target)
     e1m = inp.experiment("E1")
     auroc = {e: concept_values(e1m, "auroc", {"eval_split": inp.test, "label_mode": inp.real, "layer_rule": ctx.layer_rule,
                                               "estimator": e}) for e in estimators}
     fpr = {split: {e: e2.concept_values(metrics, "achieved_fpr", ctx.fpr_where(ctx.layer_rule, e, ctx.primary, split))
                    for e in estimators} for split in (ctx.thr, ctx.fit)}
-    figure, (left, right) = plt.subplots(1, 2, figsize=(float(style.text_width_in), 3.05),
-                                         gridspec_kw={"width_ratios": [1.12, 1]})
-    # (a) every concept: ranking quality against the real false-alarm rate with the threshold set on the fitting data
-    strong = [e for e in estimators if e != "mm"]
-    band = (min(auroc[e].mean() for e in strong), max(auroc[e].mean() for e in strong))
-    left.axvspan(*band, color="#e4e4e4", zorder=0, linewidth=0)
-    left.annotate(f"lw, oas, cvlr: mean AUROC\nwithin {band[1] - band[0]:.2f} (grey band)", xy=(band[0], 0.0062),
-                  xytext=(band[0] - 0.03, 0.0062), ha="right", va="center", fontsize=6.6, color="#444444", linespacing=1.25,
-                  arrowprops={"arrowstyle": "-", "color": "#777777", "linewidth": 0.6})
-    for e in estimators:
-        s = est_style(style, e)
-        x, y = auroc[e], fpr[ctx.fit][e].reindex(auroc[e].index)
-        left.scatter(x, y.clip(lower=floor), s=11, marker=s["marker"], facecolors=s["markerfacecolor"], edgecolors=s["color"],
-                     linewidths=0.6, alpha=0.5, zorder=2)
-    for e in estimators:
-        s = est_style(style, e)
-        x, y = auroc[e].mean(), fpr[ctx.fit][e].mean()
-        left.scatter([x], [y], s=62, marker=s["marker"], facecolors=s["markerfacecolor"], edgecolors="black", linewidths=1.0,
-                     zorder=5)
-        label = f"{e}: FPR {y:.2f} = {y / target:.0f}× the promise"
-        line = {"arrowstyle": "-", "color": s["color"], "linewidth": 0.7, "shrinkB": 5}
-        if e == "mm":  # on the promise: label under the line, clear of the other probes
-            left.annotate(label, xy=(x, y), xytext=(0.69, 0.0105), ha="center", va="center", fontsize=7, color=s["color"],
-                          fontweight="bold", zorder=6, arrowprops=line)
-        else:
-            left.annotate(label, xy=(x, y), xytext=(0.515, y), ha="left", va="center", fontsize=7, color=s["color"],
-                          fontweight="bold", zorder=6, arrowprops=line)
-    left.axhline(target, color=str(style.reference_line), linestyle="--", linewidth=0.9, zorder=1)
-    log_axis(left, [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0], floor / 1.15, 1.0)
-    left.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"≤{floor:g}" if v <= floor else f"{v:g}"))
-    left.yaxis.set_major_locator(FixedLocator([floor, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]))
-    left.set_xlim(0.5, 1.012)
-    left.set_xlabel("AUROC on test (ranking quality)")
-    left.set_ylabel("real FPR on test (log)")
-    left.set_title("threshold set on the fitting data, per concept")
-    panel_label(left, "a")
-    # (b) the same in both concept families, against a threshold set on a separate split
     groups = [g for g in style.families if any(v == g for v in fam.values())]
-    colors = {ctx.thr: str(style.conditions.thr), ctx.fit: str(style.conditions.fit)}
     x = np.arange(len(estimators))
+    figure, (left, right) = plt.subplots(1, 2, figsize=(float(style.text_width_in), 3.25),
+                                         gridspec_kw={"width_ratios": [1, 1.12]})
+    # (a) ranking quality per estimator and family: the three fitted probes tie
+    strong = [e for e in estimators if e != "mm"]
+    wide, chance = 0.36, 0.5
+    rank_means = {}
+    for k, group in enumerate(groups):
+        intervals = [family_ci(auroc[e], fam, group, inp.cfg) for e in estimators]
+        means = np.array([i.mean for i in intervals])
+        lows, highs = np.array([i.ci_low for i in intervals]), np.array([i.ci_high for i in intervals])
+        rank_means[group] = dict(zip(estimators, means))
+        xs = x + (k - (len(groups) - 1) / 2) * wide
+        left.bar(xs, means - chance, wide * 0.92, bottom=chance, color=str(style.conditions.ranking), edgecolor="white",
+                 linewidth=0.5, hatch="////" if group != groups[0] else None, zorder=2)
+        left.errorbar(xs, means, yerr=[means - lows, highs - means], fmt="none", ecolor="#333333", elinewidth=0.8, capsize=1.6,
+                      zorder=3)
+        for xi, mean, high in zip(xs, means, highs):
+            left.text(xi, high + 0.008, f"{mean:.2f}", ha="center", va="bottom", fontsize=6.2, color="#333333")
+    spread = max(max(rank_means[g][e] for e in strong) - min(rank_means[g][e] for e in strong) for g in groups)
+    first, last, level = estimators.index(strong[0]) - wide, estimators.index(strong[-1]) + wide, 1.062
+    left.plot([first, first, last, last], [level - 0.012, level, level, level - 0.012], color="#333333", linewidth=0.8,
+              zorder=3, clip_on=False)
+    left.text((first + last) / 2, level + 0.008, f"a tie: within {spread:.2f} in each family", ha="center", va="bottom",
+              fontsize=7, fontweight="bold", color="#333333")
+    left.set_xticks(x, estimators)
+    left.set_xlim(-0.55, len(estimators) - 0.45)
+    left.set_ylim(chance, 1.125)
+    left.set_yticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    left.grid(axis="x", visible=False)
+    left.set_ylabel("AUROC on test (0.5 = chance)")
+    left.set_title("ranking quality: three probes tie")
+    panel_label(left, "a")
+    # (b) the same probes as alarms: the real false-positive rate, threshold on a separate split or on the fitting data
+    colors = {ctx.thr: str(style.conditions.thr), ctx.fit: str(style.conditions.fit)}
     width = 0.2
     bars = [(split, group) for split in (ctx.thr, ctx.fit) for group in groups]
     tops = {e: [] for e in estimators}
@@ -1105,29 +1101,29 @@ def fig_find_alarms(inp: Inputs, style, e1r: dict, e2r: dict) -> str:
     right.set_xlim(-0.55, len(estimators) - 0.45)
     right.grid(axis="x", visible=False)
     right.set_ylabel("real FPR on test (log)")
-    right.set_title("the same in both concept families")
+    right.set_title("as alarms they do not tie")
     counts = {g: sum(v == g for c, v in fam.items() if c in auroc[estimators[0]].index) for g in groups}
+    family_handles = [matplotlib.patches.Patch(facecolor="white", edgecolor="#555555", linewidth=0.6,
+                                               label=family_name(style, groups[0], counts[groups[0]])),
+                      matplotlib.patches.Patch(facecolor="white", edgecolor="#555555", linewidth=0.6, hatch="////",
+                                               label=family_name(style, groups[1], counts[groups[1]]))]
+    left.legend(handles=family_handles, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=2, columnspacing=1.2,
+                handlelength=1.4, title="both panels", title_fontsize=6.6)
     handles = [matplotlib.patches.Patch(facecolor=colors[ctx.thr], label="θ on a separate split"),
                matplotlib.patches.Patch(facecolor=colors[ctx.fit], label="θ on the fitting data"),
-               matplotlib.patches.Patch(facecolor="white", edgecolor="#555555", linewidth=0.6,
-                                        label=family_name(style, groups[0], counts[groups[0]])),
-               matplotlib.patches.Patch(facecolor="white", edgecolor="#555555", linewidth=0.6, hatch="////",
-                                        label=family_name(style, groups[1], counts[groups[1]])),
                Line2D([], [], color=str(style.reference_line), linestyle="--", linewidth=0.9, label=f"promised FPR {target:g}")]
-    right.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2, columnspacing=1.0, handlelength=1.4)
+    right.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=2, columnspacing=1.0, handlelength=1.4)
     panel_label(right, "b")
     figure.tight_layout(w_pad=1.6)
     save(figure, "fig_F1_alarms", style)
-    ratios = ", ".join(f"\\texttt{{{e}}} {fpr[ctx.fit][e].mean() / target:.0f}$\\times$" for e in estimators)
     return (f"Finding 1: probes that tie on AUROC do not tie as alarms. {MODEL_NAMES[MAIN_MODEL]}, swept layer, "
-            f"{len(auroc[estimators[0]])} MWE concepts, n = 1,000, {len(e2r['seeds'])} seeds, test split, threshold rule "
-            f"\\texttt{{{ctx.primary}}} for a promised false-positive rate of {target:g} (dashed). (a) Each small marker is one "
-            f"concept (mean over seeds): its test AUROC against the false-positive rate it really gives when the threshold is "
-            f"set on the data the probe was fitted on; large markers with a black edge are the means over concepts. The grey band spans the "
-            f"mean AUROC of \\texttt{{lw}}, \\texttt{{oas}} and \\texttt{{cvlr}} ({band[1] - band[0]:.2f} wide). Mean real FPR "
-            f"as a multiple of the promise: {ratios}. Values below {floor:g} are drawn at {floor:g}. (b) Mean real FPR per "
-            f"concept family (95\\% bootstrap CI over concepts) with the threshold on a separate split (grey) and on the "
-            f"fitting data (red); the numbers above the red bars are multiples of the promise, persona first and AI-risk second.")
+            f"{len(auroc[estimators[0]])} MWE concepts, n = 1,000, {len(e2r['seeds'])} seeds, test split; bars are means per "
+            f"concept family with 95\\% bootstrap CIs over concepts, persona plain and AI-risk hatched. (a) Test AUROC: the "
+            f"means of \\texttt{{lw}}, \\texttt{{oas}} and \\texttt{{cvlr}} lie within {spread:.2f} of each other in each "
+            f"family. (b) The false-positive rate the same probes really give at a threshold set for a promised rate of "
+            f"{target:g} (dashed, rule \\texttt{{{ctx.primary}}}), with the threshold on a separate split (grey) and on the "
+            f"data the probe was fitted on (red); the numbers above the red bars are multiples of the promise, persona first "
+            f"and AI-risk second.")
 
 
 def fig_find_learning(inp: Inputs, style) -> str:
