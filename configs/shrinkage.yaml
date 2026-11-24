@@ -21,3 +21,12 @@ shrinkage:
     - {plan: E3_halud, model: qwen1.5b, dataset: halud, layer: 18, role: confirm, n_grid: [50, 100, 250, 500, 1000]}
     - {plan: E4_qwen7b, model: qwen7b, dataset: mwe, layer: 18, role: confirm, n_grid: [1000]}
     - {plan: E4_qwen7b, model: qwen7b, dataset: mwe, layer: 16, role: confirm, n_grid: [1000]}
+  # The E8 figure (scripts/plot_shrinkage.py): the confirm rows of the main model.
+  figure:
+    name: fig_E8_shrinkage
+    caption_file: report/final/generated/caption_E8.tex
+    curves:
+      - {model: qwen1.5b, dataset: mwe, layer: 16, family: persona}
+      - {model: qwen1.5b, dataset: mwe, layer: 16, family: advanced-ai-risk}
+      - {model: qwen1.5b, dataset: tqa, layer: 18, family: one concept}
+      - {model: qwen1.5b, dataset: halud, layer: 18, family: one concept}
