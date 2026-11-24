@@ -7,7 +7,8 @@ the E8 files written by scripts/shrinkage_sweep.py. Results are split by MWE con
 (P = persona, R = advanced-AI-risk); the family is the `group` of a concept in configs/base.yaml.
 A value is a mean over concepts of the mean over seeds, unless the name says otherwise.
 
-Writes report/final/generated/numbers.tex and numbers.json (the same values).
+Writes report/final/generated/numbers.tex and numbers.json (the same values) and, through
+e8_numbers.py, generated/tab_E8.tex when the E8 summary of scripts/analyse_shrinkage.py exists.
 """
 
 from __future__ import annotations
@@ -26,6 +27,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from probepipe.config.loader import load_config  # noqa: E402
 from probepipe.stats.inference import bootstrap_mean_ci  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from e8_numbers import shrinkage_numbers  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "generated"
 CANONICAL = ROOT / "results" / "canonical"
@@ -140,6 +144,9 @@ def main() -> None:
                            eval_split=TEST).set_index("concept")["value"]
                 median = float(lam[[groups[c] == group for c in lam.index]].median())
                 numbers[f"Lam{ESTIMATORS[estimator]}{fam}{n_name}"] = f"{median:.2g}" if median >= 1e-3 else f"{median:.1g}"
+    for dataset, name in (("tqa", "Tqa"), ("halud", "Halud")):
+        lam = pick(real, "lambda_used", experiment="E3", dataset=dataset, estimator="oas", n_target=50, eval_split=TEST)
+        numbers[f"LamOas{name}Fifty"] = f"{float(lam['value'].median()):.2g}"
     gap = family(e3("cvlr", 1000, "recall_at_target") - e3("oas", 1000, "recall_at_target"), groups, "advanced-ai-risk")
     ci = bootstrap_mean_ci(gap.to_numpy(), cfg)
     put("RecGapR", ci.mean)
@@ -181,6 +188,8 @@ def main() -> None:
         put(f"LayerCurve{fam}Swept", by_layer.loc[int(layers[SWEPT])], 2)
 
     OUT.mkdir(parents=True, exist_ok=True)
+    if not shrinkage_numbers(numbers, target, half_up, OUT):
+        print("no E8 summary yet: run scripts/shrinkage_sweep.py and scripts/analyse_shrinkage.py")
     lines = ["% Written by report/final/build_numbers.py; do not edit."]
     lines += [f"\\newcommand{{\\{name}}}{{{value}}}" for name, value in sorted(numbers.items())]
     (OUT / "numbers.tex").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")

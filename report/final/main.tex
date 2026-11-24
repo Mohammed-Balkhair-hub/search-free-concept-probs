@@ -29,14 +29,6 @@
 \newcommand{\SurfHaluqa}{0.984}
 \newcommand{\PipeAucHaluqa}{0.996}
 
-% E8 (fixed shrinkage): filled in when results/shrinkage is complete.
-\providecommand{\EightAbstract}{\confirm{E8 result}}
-\providecommand{\EightIntro}{\confirm{E8 result}}
-\providecommand{\EightAxisRow}{}
-\providecommand{\EightSection}{\confirm{E8 result}}
-\providecommand{\EightHTwo}{}
-\providecommand{\EightLimit}{\confirm{E8 limit}}
-\providecommand{\EightConclusion}{}
 \newcommand{\HalluGapLow}{0.03}
 \newcommand{\HalluGapHigh}{0.08}
 
@@ -51,7 +43,7 @@
 
 \date{}
 
-\title{\Large \bf Shrinkage, Not Search: What Makes a Linear Concept Probe\\a Reliable Alarm\\[2pt]\large Final report (draft)}
+\title{\Large \bf How Much Shrinkage? What Makes a Linear Concept Probe\\a Reliable Alarm\\[2pt]\large Final report (draft)}
 
 \author{
 {\rm Mohammed Balkhair}\\
@@ -69,7 +61,7 @@ KAUST
 %-------------------------------------------------------------------------------
 \begin{abstract}
 %-------------------------------------------------------------------------------
-A probe is a small classifier that reads a language model's internal numbers to flag, say, a deceptive answer. Deployed monitors use probes as a cheap first filter, so a probe is an alarm: what matters is how often it fires on harmless inputs and how much it catches at that rate. We build probes for 40 behavioural concepts on three Qwen2.5 models with five estimators that differ in one thing, how much they trust the estimated covariance of the activations. Three estimators agree on AUROC to within \AucSpreadR{} but give \MultFitPCvlr$\times$ to \MultFitPLw$\times$ the promised false-alarm rate when the threshold is set on the fitting data. The closed-form estimators stop improving with more data on 15 AI-risk concepts, because their formula shrinkage falls as $1/n$; a regularisation constant copied from another dataset does not have this problem and matches a tuned probe. The estimator with no covariance correction follows a 2\% imbalance in one answer token. \EightAbstract
+A probe is a small classifier that reads a language model's internal numbers to flag, say, a deceptive answer. Deployed monitors use probes as a cheap first filter, so a probe is an alarm: what matters is how often it fires on harmless inputs and how much it catches at that rate. We build probes for 40 behavioural concepts on three Qwen2.5 models with five estimators that differ in one thing, how much they trust the estimated covariance of the activations. Three estimators agree on AUROC to within \AucSpreadR{} but give \MultFitPCvlr$\times$ to \MultFitPLw$\times$ the promised false-alarm rate when the threshold is set on the fitting data. The closed-form estimators stop improving with more data on 15 AI-risk concepts, because their formula shrinkage falls as $1/n$; a penalty copied from another dataset does not have this problem and matches a tuned probe there. The estimator with no covariance correction follows a 2\% imbalance in one answer token. We then test the explanation: we fix the shrinkage of the closed-form probe at $\lambda=\EightLambda$, chosen on one setting, and refit it on \EightRows{} others. On AI-risk concepts it beats the formula in all \EightRowsRisk{} settings and comes within 0.02 AUROC of the tuned probe; on two hallucination datasets it beats the formula but stays \EightAucBehindHaludMax--\EightAucBehindTqaMax{} AUROC behind. The best shrinkage differs between concept families, so one constant is a compromise.
 \end{abstract}
 
 %-------------------------------------------------------------------------------
@@ -79,16 +71,16 @@ When a language model reads or writes text, it computes long lists of internal n
 
 Technically, a linear probe scores an activation $x$ as $\beta^\top x$ and fires when the score exceeds a threshold $\theta$. Building one requires a layer, a direction estimator with its regularisation, and $\theta$. In practice the regularisation is either searched per concept by cross-validation or avoided with a closed-form estimator, and the result is reported as AUROC, a measure of ranking that does not depend on $\theta$.
 
-\textbf{Our claim.} The regularisation strength, not the search for it, decides how a probe behaves as an alarm, and AUROC does not show this. A probe can be built with no per-concept search if its regularisation is a fixed constant that does not shrink with the sample size. The standard closed-form formulas (Ledoit--Wolf and OAS) break this rule: their shrinkage falls as $1/n$. The claim would be falsified if probes with the same AUROC gave the same false-alarm rate and recall, or if a fixed constant lost clearly to a tuned one.
+\textbf{Our claim.} The regularisation strength decides how a probe behaves as an alarm, and AUROC does not show this. Closed-form probes fall behind tuned ones because the standard formulas (Ledoit--Wolf and OAS) choose a shrinkage that falls as $1/n$, not because they skip the search. The claim would be falsified if probes with the same AUROC gave the same false-alarm rate and recall, or if a closed-form probe with a fixed shrinkage did no better than the formula.
 
 \textbf{Findings} (Qwen2.5-1.5B, 40 concepts in two families, 3 seeds; Sections~\ref{sec:alarms}--\ref{sec:layers}).
 \begin{enumerate}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
 \item \emph{Probes that tie on AUROC do not tie as alarms.} \est{lw}, \est{oas} and \est{cvlr} lie within \AucSpreadR{} AUROC of each other. With $\theta$ set on the fitting data they give \MultFitPLw$\times$, \MultFitPOas$\times$ and \MultFitPCvlr$\times$ the promised 2\% false-positive rate on persona concepts.
-\item \emph{The closed-form probe stops learning.} On AI-risk concepts, 20 times more data raises the recall of \est{oas} from \EThreeRecROasFifty{} to \EThreeRecROasThousand{} and that of \est{cvlr} from \EThreeRecRCvlrFifty{} to \EThreeRecRCvlrThousand. The formula shrinkage falls from \LamOasRFifty{} to \LamOasRThousand{} over the same range. A constant copied from another dataset matches the tuned probe.
+\item \emph{The closed-form probe stops learning.} On AI-risk concepts, 20 times more data raises the recall of \est{oas} from \EThreeRecROasFifty{} to \EThreeRecROasThousand{} and that of \est{cvlr} from \EThreeRecRCvlrFifty{} to \EThreeRecRCvlrThousand. The formula shrinkage falls from \LamOasRFifty{} to \LamOasRThousand{} over the same range. A penalty copied from another dataset matches the tuned probe on these concepts.
 \item \emph{With no covariance correction, the probe follows a nuisance.} The mass-mean probe's AUROC on persona concepts is \MmMainSeedA{} on the seed whose fitting split is balanced in the answer token and \MmMainSeedB{} and \MmMainSeedC{} on the two seeds that are off by under 2\%.
 \item \emph{Whether the layer matters depends on what the read token carries.} Persona concepts are readable at layer 1 (\LayerCurvePFirst); AI-risk concepts rise from \LayerCurveRTwelve{} at layer 12 to \LayerCurveRSwept{} at layer \LayerSwept.
 \end{enumerate}
-\EightIntro
+\textbf{A test of the explanation} (Section~\ref{sec:fixed}). We chose one shrinkage, $\lambda=\EightLambda$, on one setting and refitted the closed-form probe with it on \EightRows{} other settings: three model sizes, two layers and two hallucination datasets, with the pass rule written down first. On AI-risk concepts the fixed $\lambda$ beats the formula in all \EightRowsRisk{} settings and is within 0.02 AUROC of the tuned probe in all \EightRowsRisk. On the two hallucination datasets it beats the formula but stays \EightAucBehindHaludMax{} and \EightAucBehindTqaMax{} AUROC behind the tuned probe. On persona concepts, where the formula was not behind, it lowers recall in \EightWorsePersona{} of \EightRowsPersona{} settings. The claim holds where the formula was failing, but no single constant is best everywhere: the best $\lambda$ differs between concept families, and that is what a per-concept search provides.
 
 %-------------------------------------------------------------------------------
 \section{Motivation}
@@ -137,7 +129,7 @@ Probe & Regularisation & Where it comes from \\
 \est{lw}, \est{oas} & $\lambda\approx\LamLwPThousand$--$\LamOasRThousand$ & formula; falls as $1/n$ \\
 \est{cvlr} & tuned & 5-fold search per concept \\
 \est{copylr} & L2 penalty \LambdaCopied & copied from another dataset \\
-\EightAxisRow
+fixed $\lambda$ & $\lambda=\EightLambda$ & one constant, set on a pilot cell \\
 \bottomrule
 \end{tabular}
 \caption{The estimators on one axis. $\lambda$ is the shrinkage of the covariance in Eq.~(\ref{eq:shrink}); the values for \est{lw} and \est{oas} are medians at $n=1{,}000$.}
@@ -156,7 +148,7 @@ No single ingredient is new: mass-mean directions~\cite{marks2024geometry}, shri
 \end{equation}
 At $\lambda=1$ this is the mass-mean probe: it ignores how activations co-vary, so any feature whose mean differs between the classes enters $\beta$ in full. At $\lambda\to0$ it is plain LDA. With $n$ rows and $D>n$ (here $n\le1{,}000$, $D\ge896$), $S$ fits the fitting rows almost perfectly, so the probe separates them far better than new data. L2-regularised logistic regression sits between the two ends in the same sense: a large penalty gives a direction close to $\mu_+-\mu_-$, a small one fits the training rows.
 
-\textbf{Why the formulas shrink too little.} Ledoit--Wolf and OAS choose $\lambda$ to minimise the expected squared error of $\hat\Sigma$ as an estimate of the true covariance. That optimum goes to zero as $n$ grows, at rate $1/n$~\cite{ledoit2004well,chen2010shrinkage}. A probe does not need the covariance itself; it needs a direction that separates new data. Nothing makes the two optima agree, and Sections~\ref{sec:alarms} and~\ref{sec:learning} show that they do not.
+\textbf{Why the formulas shrink too little.} Ledoit--Wolf and OAS choose $\lambda$ to minimise the expected squared error of $\hat\Sigma$ as an estimate of the true covariance. That optimum goes to zero as $n$ grows, at rate $1/n$~\cite{ledoit2004well,chen2010shrinkage}. A probe does not need the covariance itself; it needs a direction that separates new data. Nothing makes the two optima agree. Sections~\ref{sec:learning} and~\ref{sec:fixed} show that they do not: the cost is small on persona concepts and large on AI-risk concepts and hallucination data.
 
 \textbf{Two concept families.} The 40 concepts come from two groups of model-written evaluations~\cite{perez2023mwe}. In the 25 \emph{persona} concepts the answer is `` Yes'' or `` No'', and the probe reads that token: the answer token itself differs between the classes. In the 15 \emph{AI-risk} concepts the answer is `` (A)'' or `` (B)'', and the probe reads the closing bracket, the same token for both answers: the concept must be carried by the context. We report every result per family, because averages over both hide opposite behaviour.
 
@@ -229,11 +221,35 @@ We vary the number of fitting rows $n$ from 50 to 1,000 (Figure~\ref{fig:learnin
 
 \textbf{The cause is visible in $\lambda$.} Panel (c) shows the shrinkage the formulas choose. For \est{oas} on AI-risk concepts the median falls from \LamOasRFifty{} at $n=50$ to \LamOasRThousand{} at $n=1{,}000$, a factor close to the 20-fold increase in $n$; on persona concepts from \LamOasPFifty{} to \LamOasPThousand; for \est{lw} on persona from \LamLwPFifty{} to \LamLwPThousand. More data therefore brings less regularisation, and the probe moves towards plain LDA in a setting with more dimensions than rows.
 
-\textbf{Search is not what helps.} \est{copylr} uses one penalty, \LambdaCopied, copied from another dataset and never tuned. On AI-risk concepts at $n=1{,}000$ it reaches AUROC \EThreeAucRCopyThousand{} and recall \EThreeRecRCopyThousand, against \EThreeAucRCvlrThousand{} and \EThreeRecRCvlrThousand{} for the tuned \est{cvlr}. The tuned probe's advantage over the closed form comes from having a regularisation that does not vanish, not from searching for it.
+\textbf{A copied penalty is enough on these concepts.} \est{copylr} uses one penalty, \LambdaCopied, copied from another dataset and never tuned. On AI-risk concepts at $n=1{,}000$ it reaches AUROC \EThreeAucRCopyThousand{} and recall \EThreeRecRCopyThousand, against \EThreeAucRCvlrThousand{} and \EThreeRecRCvlrThousand{} for the tuned \est{cvlr}. So here the tuned probe's advantage over the closed form comes from a regularisation that does not vanish with $n$, not from the search. The same penalty is too strong for persona concepts: recall \EThreeRecPCopyThousand{} against \EThreeRecPCvlrThousand{} (AUROC \EThreeAucPCopyThousand{} against \EThreeAucPCvlrThousand).
 
 \subsection{A fixed shrinkage for the closed-form probe}
 \label{sec:fixed}
-\EightSection
+\begin{table*}[t]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\input{generated/tab_E8.tex}
+\caption{The closed-form probe of Eq.~(\ref{eq:shrink}) with a fixed shrinkage $\lambda=\EightLambda$ (``fixed'') against the OAS formula (\est{oas}) and the tuned probe (\est{cvlr}), at the largest $n$; means over concepts and 3 seeds. $^\ast$The pilot cell, on which $\lambda$ was chosen; all other rows were fixed before they were run. Bold: the better of \est{oas} and fixed. The last two columns are the false-positive rate on test with $\theta$ set on the fitting rows (the promise is 0.02).}
+\label{tab:fixed}
+\end{table*}
+
+Sections~\ref{sec:alarms} and~\ref{sec:learning} suggest a direct test: keep the closed-form probe of Eq.~(\ref{eq:shrink}) and replace the formula by a constant.
+
+\textbf{Design.} We tried \EightGridSize{} values of $\lambda$ on one cell (1.5B, MWE, layer \LayerSwept) and chose $\lambda=\EightLambda$ there after looking at test results. That cell is a pilot and is not evidence. Before running anything else we fixed \EightRows{} confirmation rows: MWE at a second layer on 1.5B and at two layers each on 0.5B and 7B, split by family, and TruthfulQA and HaluEval-Dialogue on 1.5B. The rule was also written first. The fixed $\lambda$ is \emph{better than the formula} if the paired difference in recall to \est{oas} has a 95\% bootstrap interval over concepts above 0 (for a one-concept dataset: positive on all three seeds). It \emph{matches the tuned probe} if its mean AUROC is within 0.02 of \est{cvlr}. Refitting \est{lw} and \est{oas} with the code of this experiment reproduces the frozen AUROC values to six decimal places.
+
+\textbf{Result} (Table~\ref{tab:fixed}). The fixed $\lambda$ is better than the formula in \EightBetter{} of \EightRows{} confirmation rows and matches the tuned probe in \EightMatch; it does both in \EightBoth.
+
+\emph{AI-risk concepts.} Better than the formula in all \EightRowsRisk{} rows, by \EightRecToOasRiskMin--\EightRecToOasRiskMax{} in recall, and within 0.02 AUROC of \est{cvlr} in all \EightRowsRisk{} (at most \EightAucBehindRiskMax{} behind). Its recall is still up to \EightRecBehindRiskMax{} below \est{cvlr}.
+
+\emph{Hallucination datasets.} Better than the formula on both, by \EightRecToOasTqaMax{} in recall on TruthfulQA and \EightRecToOasHaludMax{} on HaluEval-Dialogue, but not a match: AUROC is \EightAucBehindTqaMax{} and \EightAucBehindHaludMax{} behind \est{cvlr}, and recall \EightRecBehindTqaMax{} and \EightRecBehindHaludMax{} behind.
+
+\emph{Persona concepts.} Here the formula was not behind (Section~\ref{sec:learning}), and the fixed $\lambda$ does not help consistently. Recall is higher in the two 7B rows, lower in \EightWorsePersona{} rows (by up to \EightRecLossPersonaMax) and unchanged in one. AUROC is within \EightAucBehindPersonaMax{} of \est{cvlr} in all \EightRowsPersona.
+
+\textbf{The alarm.} With $\theta$ set on the fitting rows, the fixed $\lambda$ gives a false-positive rate of \EightFprFitFixedPersonaMin--\EightFprFitFixedPersonaMax{} on persona concepts, where \est{oas} gives \EightFprFitOasPersonaMin--\EightFprFitOasPersonaMax; on AI-risk concepts \EightFprFitFixedRiskMin--\EightFprFitFixedRiskMax{} against \EightFprFitOasRiskMin--\EightFprFitOasRiskMax. More shrinkage moves the fitted threshold towards the promise but not onto it. A separate threshold split is still needed.
+
+\textbf{One constant is a compromise.} The $\lambda$ with the best test AUROC is \EightBestLamPersonaMin--\EightBestLamPersonaMax{} in the persona rows, \EightBestLamRiskMin--\EightBestLamRiskMax{} in the AI-risk rows and \EightBestLamTqa{} on both hallucination datasets. These values are read off test data, so they describe and do not confirm. With its best $\lambda$ the closed-form probe is within \EightBestGapMax{} AUROC of \est{cvlr} in all \EightRowsAll{} rows of Table~\ref{tab:fixed}; on HaluEval-Dialogue, $\lambda=\EightBestLamHalud$ gives AUROC \EightBestAucHalud{} and recall \EightBestRecHalud, against \EightCvlrAucHalud{} and \EightCvlrRecHalud{} for \est{cvlr}. Two things follow. First, what separates the closed-form probe from the tuned one is the amount of regularisation, not the logistic loss. Second, the right amount depends on the concept family, and a per-concept search finds it where one constant cannot.
+
+\textbf{Small $n$.} The fixed $\lambda$ helps only once the formula has fallen below it. At $n=50$ the formula shrinks more than \EightLambda{} (\LamOasTqaFifty{} on TruthfulQA, \LamOasHaludFifty{} on HaluEval-Dialogue), and \est{oas} has the higher recall there: \EightRecFiftyOasTqa{} against \EightRecFiftyFixedTqa, and \EightRecFiftyOasHalud{} against \EightRecFiftyFixedHalud.
 
 \subsection{No covariance correction: the probe follows a nuisance}
 \label{sec:nuisance}
@@ -284,9 +300,9 @@ Qwen2.5-7B & \AucLargePOas & \AucLargePCvlr & \AucLargeROas & \AucLargeRCvlr \\
 
 \textbf{H1 (estimator against layer).} In a variance decomposition of test AUROC over all 40 concepts, the estimator explains $\eta^2=\EtaEstMain$ and the choice between layers \LayerCopied{} and \LayerSwept{} explains \EtaLayerMain{} (0.5B: \EtaEstSmall; 7B: \EtaEstLarge{} for the estimator). Section~\ref{sec:nuisance} changes how this should be read: most of the estimator effect is the mass-mean probe on persona concepts, which is a split effect.
 
-\textbf{H2 (closed form against tuned).} Our target was to come within 0.02 AUROC of \est{cvlr} with no search. \est{oas} meets it on persona concepts (\AucMainPOas{} against \AucMainPCvlr) and narrowly misses it on AI-risk concepts (\AucMainROas{} against \AucMainRCvlr); on TruthfulQA and HaluEval-Dialogue it trails by \HalluGapLow--\HalluGapHigh. \EightHTwo
+\textbf{H2 (closed form against tuned).} Our target was to come within 0.02 AUROC of \est{cvlr} with no search. \est{oas} meets it on persona concepts (\AucMainPOas{} against \AucMainPCvlr) and narrowly misses it on AI-risk concepts (\AucMainROas{} against \AucMainRCvlr); on TruthfulQA and HaluEval-Dialogue it trails by \HalluGapLow--\HalluGapHigh. With the fixed $\lambda=\EightLambda$ the closed form meets the target in all \EightRowsMwe{} MWE confirmation rows and misses it on both hallucination datasets (Section~\ref{sec:fixed}).
 
-\textbf{H3 (thresholds and copied constants).} Supported: Section~\ref{sec:alarms} for thresholds, and Section~\ref{sec:learning} shows that a copied penalty costs nothing measurable at $n=1{,}000$.
+\textbf{H3 (thresholds and copied constants).} Supported for thresholds (Section~\ref{sec:alarms}). For the copied penalty, supported in part: at $n=1{,}000$ it matches \est{cvlr} on AI-risk concepts and costs \EThreeAucPCvlrThousand{} $\to$ \EThreeAucPCopyThousand{} AUROC on persona concepts (Section~\ref{sec:learning}).
 
 \textbf{Transfer.} A probe and threshold fitted on TruthfulQA and applied to HaluEval-Dialogue, or the reverse, fall from an in-distribution AUROC of \InDistLow--\InDistHigh{} to \TransferLow--\TransferHigh{} for every estimator (10 seeds). No amount of regularisation fixes a change of dataset.
 
@@ -297,7 +313,7 @@ Qwen2.5-7B & \AucLargePOas & \AucLargePCvlr & \AucLargeROas & \AucLargeRCvlr \\
 %-------------------------------------------------------------------------------
 \textbf{Cheap versus tuned probes.} Lee et al.~\cite{lee2026meanshift} compare estimators for hallucination detection on three 7--8B models: a 1-D mean-shift probe reaches 0.834 AUROC, shrinkage LDA 0.920 and L2 logistic regression 0.952. We see the same ordering and add an explanation for the gap between the last two (the formula shrinkage vanishes with $n$) and a test of it. Marks and Tegmark introduced the mass-mean probe and relate it to LDA~\cite{marks2024geometry}; we show a case where its lack of covariance correction makes it follow a 2\% token imbalance. Classical theory predicts that generative estimators win with little data and lose with much~\cite{ng2001discriminative}; on AI-risk concepts the closed form is not ahead even at $n=50$.
 
-\textbf{Probes as alarms.} Goldowsky-Dill et al.\ use L2 logistic regression with a fixed penalty of 10, called ``a reasonable compromise'', and set $\theta$ at 1\% FPR on control data~\cite{goldowskydill2025deception}. Kram\'ar et al.\ build production probes for Gemini~\cite{kramar2026gemini}. Both fix the regularisation by hand, as our results recommend, without measuring the alternative. Recent work evaluates probes at their operating point and under distribution shift \confirm{add after reading the papers: ``From Probe Scores to Alarm Policies'' (arXiv:2610.04575), ``Beyond AUROC'' (arXiv:2611.11067), ProbeDrift (arXiv:2604.11662), ``Scaling Laws for Safety Probes'' (arXiv:2610.30678), Tyagi and Heimersheim (arXiv:2610.39766), Nordby et al.\ (arXiv:2604.13386)}. We differ in tying the operating-point failure to one property of the estimator.
+\textbf{Probes as alarms.} Goldowsky-Dill et al.\ use L2 logistic regression with a fixed penalty of 10, called ``a reasonable compromise'', and set $\theta$ at 1\% FPR on control data~\cite{goldowskydill2025deception}. Kram\'ar et al.\ build production probes for Gemini~\cite{kramar2026gemini}. Both fix the regularisation by hand. Our results support that over a covariance formula, with the caveat that the best value differed between our concept families. Recent work evaluates probes at their operating point and under distribution shift \confirm{add after reading the papers: ``From Probe Scores to Alarm Policies'' (arXiv:2610.04575), ``Beyond AUROC'' (arXiv:2611.11067), ProbeDrift (arXiv:2604.11662), ``Scaling Laws for Safety Probes'' (arXiv:2610.30678), Tyagi and Heimersheim (arXiv:2610.39766), Nordby et al.\ (arXiv:2604.13386)}. We differ in tying the operating-point failure to one property of the estimator.
 
 \textbf{Validity of probes.} Control tasks show that a probe can fit random labels~\cite{hewitt2019control}; our random-label gate applies this per probe. Surface-feature leakage in truthfulness benchmarks~\cite{namjoo2026judging} and probes that detect task format~\cite{sahoo2026format} motivate the surface gate. Our mass-mean result is a third kind of leak: a token-identity imbalance in the fitting split. See~\cite{belinkov2022probing} for a review.
 
@@ -306,14 +322,14 @@ Qwen2.5-7B & \AucLargePOas & \AucLargePCvlr & \AucLargeROas & \AucLargeRCvlr \\
 %-------------------------------------------------------------------------------
 \section{Discussion}
 %-------------------------------------------------------------------------------
-\textbf{Limitations.} (1) One model family (Qwen2.5), three sizes. (2) Three seeds that share their splits across concepts, so seed-to-seed variation is not independent evidence; the mass-mean result rests on three splits. (3) The AI-risk results rest on 15 concepts from one source. (4) The hallucination evidence is one concept per dataset. (5) \EightLimit{} (6) The gates are correlational, and their sensitivity is shown on one planted dataset. (7) We did not show that any direction is used by the model: a pilot that steered with these read-out directions on two models found no reliable effect, so the directions are readable, not shown to be causal.
+\textbf{Limitations.} (1) One model family (Qwen2.5), three sizes. (2) Three seeds that share their splits across concepts, so seed-to-seed variation is not independent evidence; the mass-mean result rests on three splits. (3) The AI-risk results rest on 15 concepts from one source. (4) The hallucination evidence is one concept per dataset. (5) The fixed shrinkage was chosen on one cell after seeing its test results. The other rows confirm it only in part, each family has few rows, and the best $\lambda$ per row is read off test data. (6) The gates are correlational, and their sensitivity is shown on one planted dataset. (7) We did not test whether the model uses any of these directions: they are readable, not shown to be causal.
 
-\textbf{What a practitioner should take from this.} Fix the regularisation, do not let a covariance formula choose it, set the threshold on rows the probe was not fitted on, balance the answer token in the fitting split or correct for covariance, and report results by what the read token carries.
+\textbf{What a practitioner should take from this.} Set the threshold on rows the probe was not fitted on. With a few hundred rows or more, do not let a covariance formula choose the shrinkage: in our confirmation rows a fixed $\lambda=\EightLambda$ was at most \EightRecLossPersonaMax{} worse in recall and up to \EightRecToOasHaludMax{} better. Expect AI-risk and hallucination concepts to need more shrinkage than persona concepts, and tune per concept if the last few points of recall matter. Balance the answer token in the fitting split or correct for covariance, and report results by what the read token carries.
 
 %-------------------------------------------------------------------------------
 \section{Conclusion}
 %-------------------------------------------------------------------------------
-Probes that look equal on AUROC differ as alarms, and one quantity, the strength of regularisation, orders the differences: no covariance correction follows a nuisance token, formula shrinkage that vanishes with $n$ overfits and stops learning, and a fixed constant, whether tuned or copied, does neither. \EightConclusion{} Future work is to test the same axis on other model families and on directions built for steering.
+Probes that look equal on AUROC differ as alarms, and one quantity, the strength of regularisation, orders the differences: no covariance correction follows a nuisance token, and formula shrinkage that vanishes with $n$ overfits and stops learning. Replacing the formula by one constant removes most of that gap on AI-risk concepts across three model sizes and part of it on two hallucination datasets. It does not replace the search: the best constant differs between concept families. Future work is to test the same axis on other model families and to choose the shrinkage from a property of the concept without a search.
 
 %-------------------------------------------------------------------------------
 \section*{Changes since the midterm report}
@@ -322,7 +338,7 @@ Probes that look equal on AUROC differ as alarms, and one quantity, the strength
 
 \textbf{What we corrected.} Two readings in the midterm report were wrong. (i) We described the 40 concepts as one group with ``(A)''/``(B)'' answers; they are two families with different read tokens, and averages over both hid opposite behaviour. (ii) We attributed the weakness of the mass-mean probe to the estimator; most of it is a 2\% answer-token imbalance in two of the three shared splits.
 
-\textbf{Dropped.} The causal check was run as a pilot only and found no reliable steering; it is reported as a limitation. Claims about trends with model size are dropped.
+\textbf{Dropped.} The causal check planned at the midterm is not part of this report (limitation 7). Claims about trends with model size are dropped.
 
 %-------------------------------------------------------------------------------
 \section*{Group members}
