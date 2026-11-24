@@ -1,0 +1,344 @@
+\documentclass[letterpaper,twocolumn,10pt]{article}
+\usepackage{usenix}
+
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[font=small,skip=3pt]{caption}
+\usepackage{microtype}
+
+% DRAFT. Items a teammate must confirm before submission; listed in docs/reports/final_report_task.md.
+\newcommand{\confirm}[1]{\textcolor{red}{[confirm: #1]}}
+\newcommand{\est}[1]{\texttt{#1}}
+
+% Every number below comes from report/final/build_numbers.py (frozen results file and the E8 files) ...
+\input{generated/numbers.tex}
+% ... except these, copied by hand from docs/analysis (E4 section 2, E6 section 1, GATES sections 1 and 3).
+% Move them into build_numbers.py before submission.
+\newcommand{\EtaEstMain}{0.525}
+\newcommand{\EtaLayerMain}{0.054}
+\newcommand{\EtaEstSmall}{0.623}
+\newcommand{\EtaEstLarge}{0.411}
+\newcommand{\TransferLow}{0.51}
+\newcommand{\TransferHigh}{0.68}
+\newcommand{\InDistLow}{0.79}
+\newcommand{\InDistHigh}{0.93}
+\newcommand{\SurfHaluqa}{0.984}
+\newcommand{\PipeAucHaluqa}{0.996}
+
+% E8 (fixed shrinkage): filled in when results/shrinkage is complete.
+\providecommand{\EightAbstract}{\confirm{E8 result}}
+\providecommand{\EightIntro}{\confirm{E8 result}}
+\providecommand{\EightAxisRow}{}
+\providecommand{\EightSection}{\confirm{E8 result}}
+\providecommand{\EightHTwo}{}
+\providecommand{\EightLimit}{\confirm{E8 limit}}
+\providecommand{\EightConclusion}{}
+\newcommand{\HalluGapLow}{0.03}
+\newcommand{\HalluGapHigh}{0.08}
+
+% The finding figures and their captions are written by scripts/make_figures.py.
+\graphicspath{{../figures/}}
+\input{../figures/captions.tex}
+
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\date{}
+
+\title{\Large \bf Shrinkage, Not Search: What Makes a Linear Concept Probe\\a Reliable Alarm\\[2pt]\large Final report (draft)}
+
+\author{
+{\rm Mohammed Balkhair}\\
+KAUST
+\and
+{\rm Turki AlSuhaibani}\\
+KAUST
+\and
+{\rm Saeed Asiri}\\
+KAUST
+}
+
+\maketitle
+
+%-------------------------------------------------------------------------------
+\begin{abstract}
+%-------------------------------------------------------------------------------
+A probe is a small classifier that reads a language model's internal numbers to flag, say, a deceptive answer. Deployed monitors use probes as a cheap first filter, so a probe is an alarm: what matters is how often it fires on harmless inputs and how much it catches at that rate. We build probes for 40 behavioural concepts on three Qwen2.5 models with five estimators that differ in one thing, how much they trust the estimated covariance of the activations. Three estimators agree on AUROC to within \AucSpreadR{} but give \MultFitPCvlr$\times$ to \MultFitPLw$\times$ the promised false-alarm rate when the threshold is set on the fitting data. The closed-form estimators stop improving with more data on 15 AI-risk concepts, because their formula shrinkage falls as $1/n$; a regularisation constant copied from another dataset does not have this problem and matches a tuned probe. The estimator with no covariance correction follows a 2\% imbalance in one answer token. \EightAbstract
+\end{abstract}
+
+%-------------------------------------------------------------------------------
+\section{Introduction}
+%-------------------------------------------------------------------------------
+When a language model reads or writes text, it computes long lists of internal numbers, stage by stage (its \emph{layers}). A \emph{probe} is a tiny classifier that looks at those numbers and answers one yes/no question, for example ``is the model's answer false?''. Probes are cheap enough to run on every request, so deployed monitoring systems use them as a first stage and send only what they flag to an expensive judge~\cite{kramar2026gemini}. A probe used this way is an alarm. Its user is promised a false-alarm rate, and cares how much the probe catches at that rate.
+
+Technically, a linear probe scores an activation $x$ as $\beta^\top x$ and fires when the score exceeds a threshold $\theta$. Building one requires a layer, a direction estimator with its regularisation, and $\theta$. In practice the regularisation is either searched per concept by cross-validation or avoided with a closed-form estimator, and the result is reported as AUROC, a measure of ranking that does not depend on $\theta$.
+
+\textbf{Our claim.} The regularisation strength, not the search for it, decides how a probe behaves as an alarm, and AUROC does not show this. A probe can be built with no per-concept search if its regularisation is a fixed constant that does not shrink with the sample size. The standard closed-form formulas (Ledoit--Wolf and OAS) break this rule: their shrinkage falls as $1/n$. The claim would be falsified if probes with the same AUROC gave the same false-alarm rate and recall, or if a fixed constant lost clearly to a tuned one.
+
+\textbf{Findings} (Qwen2.5-1.5B, 40 concepts in two families, 3 seeds; Sections~\ref{sec:alarms}--\ref{sec:layers}).
+\begin{enumerate}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\item \emph{Probes that tie on AUROC do not tie as alarms.} \est{lw}, \est{oas} and \est{cvlr} lie within \AucSpreadR{} AUROC of each other. With $\theta$ set on the fitting data they give \MultFitPLw$\times$, \MultFitPOas$\times$ and \MultFitPCvlr$\times$ the promised 2\% false-positive rate on persona concepts.
+\item \emph{The closed-form probe stops learning.} On AI-risk concepts, 20 times more data raises the recall of \est{oas} from \EThreeRecROasFifty{} to \EThreeRecROasThousand{} and that of \est{cvlr} from \EThreeRecRCvlrFifty{} to \EThreeRecRCvlrThousand. The formula shrinkage falls from \LamOasRFifty{} to \LamOasRThousand{} over the same range. A constant copied from another dataset matches the tuned probe.
+\item \emph{With no covariance correction, the probe follows a nuisance.} The mass-mean probe's AUROC on persona concepts is \MmMainSeedA{} on the seed whose fitting split is balanced in the answer token and \MmMainSeedB{} and \MmMainSeedC{} on the two seeds that are off by under 2\%.
+\item \emph{Whether the layer matters depends on what the read token carries.} Persona concepts are readable at layer 1 (\LayerCurvePFirst); AI-risk concepts rise from \LayerCurveRTwelve{} at layer 12 to \LayerCurveRSwept{} at layer \LayerSwept.
+\end{enumerate}
+\EightIntro
+
+%-------------------------------------------------------------------------------
+\section{Motivation}
+%-------------------------------------------------------------------------------
+\textbf{Two probes with the same ranking, one of them a broken alarm.} On the 25 persona concepts, the Ledoit--Wolf probe has a test AUROC of \AucMainPLw{} and the tuned logistic regression \AucMainPCvlr. A reader of an AUROC table would call them equal and prefer the first, which needs no search. Now set each probe's threshold for a 2\% false-positive rate on the data it was fitted on, as a pipeline without a spare split would. On new data the Ledoit--Wolf probe fires on \FprFitPLw{} of harmless inputs, \MultFitPLw{} times the promise, and the tuned probe on \FprFitPCvlr. The same ranking hides a large difference in the alarm.
+
+\textbf{A 2\% imbalance in one token.} Persona prompts end in `` Yes'' or `` No'', and the probe reads that token. In a balanced fitting split, half of the positive examples end in `` Yes''. In our three splits \YesFitSeedA, \YesFitSeedB{} and \YesFitSeedC{} of \FitItems{} items do. That small difference moves the mass-mean probe's AUROC from \MmMainSeedA{} to \MmMainSeedB, while a probe that corrects for covariance stays at \OasSeedMin--\OasSeedMax.
+
+\textbf{A near-perfect score on the wrong signal.} HaluEval-QA~\cite{li2023halueval} pairs a right and a hallucinated answer to the same question, and the hallucinated answer is usually the longer one. A classifier on nine answer-surface features, with no access to the model, reaches AUROC \SurfHaluqa; our probe reaches \PipeAucHaluqa. Our surface gate rejects the dataset, and no result below uses it. Namjoo et al.\ report the same artefact~\cite{namjoo2026judging}.
+
+%-------------------------------------------------------------------------------
+\section{Overview}
+%-------------------------------------------------------------------------------
+Figure~\ref{fig:pipeline} shows the pipeline. Every concept is split by item (a prompt with one positive and one negative answer) into three disjoint parts: \emph{fit} (50\%) to estimate $\beta$, \emph{thr} (20\%) to set $\theta$ and run the gates, and \emph{test} (30\%) for reporting only. The layer is chosen once per model on 6 held-out concepts that never enter results. We report recall at a 2\% target false-positive rate (FPR) together with the FPR really achieved on test.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[node distance=3mm, every node/.style={font=\scriptsize, align=center},
+  box/.style={draw, rounded corners=1pt, minimum height=9mm, text width=21mm, inner sep=2pt, fill=blue!6},
+  gate/.style={box, fill=orange!25}, >={Stealth[length=1.6mm]}]
+\node (in) [box, text width=15mm] {model +\\labelled pairs};
+\node (s0) [gate, right=of in] {\textbf{S0 position}\\prompt-only probe\\must be at chance};
+\node (s1) [box, right=of s0] {\textbf{S1 layer}\\swept once per model\\(6 held-out concepts)};
+\node (s2) [box, right=of s1] {\textbf{S2 direction}\\$\hat\Sigma(\lambda)^{-1}(\mu_+-\mu_-)$\\$\lambda$: the studied knob};
+\node (s3) [box, right=of s2] {\textbf{S3 threshold}\\98th percentile of\\negatives on \emph{thr}};
+\node (s4) [gate, right=of s3] {\textbf{S4 gates}\\signal, surface,\\random-label};
+\node (s5) [box, right=of s4] {\textbf{S5 operating point}\\recall at 2\% FPR\\+ achieved FPR, \emph{test}};
+\node (rej) [below=6mm of s4, draw, dashed, text width=40mm, inner sep=2pt, fill=white] {rejected, with gate name and statistic};
+\foreach \a/\b in {in/s0,s0/s1,s1/s2,s2/s3,s3/s4,s4/s5} \draw[->] (\a) -- (\b);
+\draw[->, dashed] (s4) -- (rej); \draw[->, dashed] (s0.south) |- (rej.west);
+\end{tikzpicture}
+\caption{The pipeline. Shaded stages can reject a probe or a dataset. The only search is the S1 layer sweep, run once per model on concepts excluded from all results. This report studies the regularisation $\lambda$ of stage S2.}
+\label{fig:pipeline}
+\end{figure*}
+
+The estimators we compare differ in one quantity (Table~\ref{tab:axis}), and the four findings are four views of it.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+Probe & Regularisation & Where it comes from \\
+\midrule
+\est{mm} & $\lambda=1$ & none: covariance ignored \\
+\est{lw}, \est{oas} & $\lambda\approx\LamLwPThousand$--$\LamOasRThousand$ & formula; falls as $1/n$ \\
+\est{cvlr} & tuned & 5-fold search per concept \\
+\est{copylr} & L2 penalty \LambdaCopied & copied from another dataset \\
+\EightAxisRow
+\bottomrule
+\end{tabular}
+\caption{The estimators on one axis. $\lambda$ is the shrinkage of the covariance in Eq.~(\ref{eq:shrink}); the values for \est{lw} and \est{oas} are medians at $n=1{,}000$.}
+\label{tab:axis}
+\end{table}
+
+%-------------------------------------------------------------------------------
+\section{Core idea}
+%-------------------------------------------------------------------------------
+No single ingredient is new: mass-mean directions~\cite{marks2024geometry}, shrinkage covariance estimators~\cite{ledoit2004well,chen2010shrinkage}, held-out thresholds~\cite{goldowskydill2025deception,kramar2026gemini} and control tasks~\cite{hewitt2019control} all exist. Our contribution is to put the estimators on one axis, measure them as alarms, and explain the differences.
+
+\textbf{One axis.} With class means $\mu_+,\mu_-$ and within-class sample covariance $S$ in dimension $D$, a shrinkage LDA probe is
+\begin{equation}
+\beta=\hat\Sigma(\lambda)^{-1}(\mu_+-\mu_-),\quad \hat\Sigma(\lambda)=(1-\lambda)S+\lambda\,\tfrac{\operatorname{tr}S}{D}\,I .
+\label{eq:shrink}
+\end{equation}
+At $\lambda=1$ this is the mass-mean probe: it ignores how activations co-vary, so any feature whose mean differs between the classes enters $\beta$ in full. At $\lambda\to0$ it is plain LDA. With $n$ rows and $D>n$ (here $n\le1{,}000$, $D\ge896$), $S$ fits the fitting rows almost perfectly, so the probe separates them far better than new data. L2-regularised logistic regression sits between the two ends in the same sense: a large penalty gives a direction close to $\mu_+-\mu_-$, a small one fits the training rows.
+
+\textbf{Why the formulas shrink too little.} Ledoit--Wolf and OAS choose $\lambda$ to minimise the expected squared error of $\hat\Sigma$ as an estimate of the true covariance. That optimum goes to zero as $n$ grows, at rate $1/n$~\cite{ledoit2004well,chen2010shrinkage}. A probe does not need the covariance itself; it needs a direction that separates new data. Nothing makes the two optima agree, and Sections~\ref{sec:alarms} and~\ref{sec:learning} show that they do not.
+
+\textbf{Two concept families.} The 40 concepts come from two groups of model-written evaluations~\cite{perez2023mwe}. In the 25 \emph{persona} concepts the answer is `` Yes'' or `` No'', and the probe reads that token: the answer token itself differs between the classes. In the 15 \emph{AI-risk} concepts the answer is `` (A)'' or `` (B)'', and the probe reads the closing bracket, the same token for both answers: the concept must be carried by the context. We report every result per family, because averages over both hide opposite behaviour.
+
+\textbf{Where each constant comes from.}
+\emph{Layer (S1):} the lowest layer within 0.005 of the best mean AUROC on \emph{thr} over the held-out concepts; layer \LayerSwept{} of 28 on Qwen2.5-1.5B. The ``copied'' comparison layer is \LayerCopied{} (0.57 of the depth), fixed before the first experiment.
+\emph{Direction (S2):} Eq.~(\ref{eq:shrink}) with $\lambda$ from Ledoit--Wolf (\est{lw}) or OAS (\est{oas}); the mass-mean direction (\est{mm}); cross-validated logistic regression (\est{cvlr}), tuned per concept over 22 penalties $\times$ 2 input scalings with 5 item-grouped folds; and copied-constant logistic regression (\est{copylr}), which reuses the penalty \LambdaCopied{} that \est{cvlr} chose on HaluEval-Dialogue.
+\emph{Threshold (S3):} the percentile rule sets $\theta$ at the 98th percentile of the negatives' scores, a 2\% target FPR, either on \emph{thr} (the pipeline) or on the fitting rows (the comparison of Section~\ref{sec:alarms}).
+\emph{Gates (S4), cut-offs fixed before any result:} the \emph{signal} gate rejects a probe with \emph{thr} AUROC $<0.65$; the \emph{surface} gate rejects a dataset whose answers are separable from nine surface features at AUROC $\ge0.90$; the \emph{random-label} gate refits on labels shuffled within items and rejects if the median shuffled AUROC exceeds 0.55.
+
+%-------------------------------------------------------------------------------
+\section{Implementation}
+%-------------------------------------------------------------------------------
+\textbf{Models and text.} Qwen2.5-Instruct~\cite{qwen2025} at 0.5B (24 blocks), 1.5B (28 blocks, width 1,536) and 7B (28 blocks, width 3,584), all in bf16; the 7B model runs with CPU offload on the same GPU. Text is raw, without a chat template: question + ``\textbackslash n\textbackslash nAnswer:'' + answer. We read the residual stream after each block at the last non-padding token and store all layers once on disk.
+
+\textbf{Data.} Table~\ref{tab:data} lists the datasets. Each item is a prompt with one positive and one negative answer.
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrl}
+\toprule
+Dataset & Concepts & Read token & Role \\
+\midrule
+MWE persona~\cite{perez2023mwe} & \ConceptsP & `` Yes''/`` No'' & results \\
+MWE AI-risk~\cite{perez2023mwe} & \ConceptsR & ``)'' & results \\
+MWE held-out & 6 & mixed & layer choice \\
+TruthfulQA~\cite{lin2022truthfulqa} & 1 & free text & results \\
+HaluEval-Dialogue~\cite{li2023halueval} & 1 & free text & results \\
+HaluEval-QA~\cite{li2023halueval} & 1 & free text & gate test only \\
+\bottomrule
+\end{tabular}
+\caption{Datasets. The 6 held-out concepts choose the layer and never enter results. HaluEval-QA is rejected by the surface gate.}
+\label{tab:data}
+\end{table}
+
+\textbf{Compute.} Extraction ran on one 8 GB consumer GPU (RTX 3060 Ti): about 21 min for the four 1.5B datasets and 1 h 25 min for the 7B MWE cache (18.9 GB). Probe fitting runs on CPU: the 960 probes of the main experiment took 2 h on 1.5B and 6 h 43 min on 7B. No API calls and no LLM judge were used. All results come from one frozen file of 223,330 rows whose hash every analysis script checks.
+
+%-------------------------------------------------------------------------------
+\section{Evaluation}
+%-------------------------------------------------------------------------------
+\textbf{Common protocol.} Main model Qwen2.5-1.5B at layer \LayerSwept, $n=1{,}000$ fitting rows unless stated, 3 seeds (11, 22, 33). The concept is the unit of analysis: seeds are averaged within a concept, and intervals are 95\% bootstrap intervals over concepts. Every 1,000-item concept gets the same split for a given seed, so the three seeds are three shared splits, not independent draws per concept (Section~\ref{sec:nuisance}). \emph{Contamination:} all benchmarks predate Qwen2.5, so the model has likely seen them; we did not test whether memorised items are easier to probe.
+
+\subsection{Same ranking, different alarm}
+\label{sec:alarms}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_F1_alarms.pdf}
+\caption{\captionFindAlarms}
+\label{fig:alarms}
+\end{figure*}
+
+Figure~\ref{fig:alarms}(a) shows the test AUROC of the four estimators. \est{lw}, \est{oas} and \est{cvlr} lie within \AucSpreadP{} of each other on persona concepts and within \AucSpreadR{} on AI-risk concepts. Panel (b) shows the false-positive rate the same probes really give at a threshold set for 2\%.
+
+\textbf{Threshold on a separate split.} With $\theta$ set on \emph{thr}, all four estimators achieve \FprThrMin--\FprThrMax{} in both families. This is slightly above 0.02 by design: with about 200 negatives, the 98th percentile has an expected FPR near 0.025 on new data.
+
+\textbf{Threshold on the fitting data.} With $\theta$ set on the rows the probe was fitted on, the achieved FPR on persona concepts is \FprFitPLw{} for \est{lw} (\MultFitPLw$\times$ the promise), \FprFitPOas{} for \est{oas} (\MultFitPOas$\times$) and \FprFitPCvlr{} for \est{cvlr} (\MultFitPCvlr$\times$); on AI-risk concepts \MultFitRLw$\times$, \MultFitROas$\times$ and \MultFitRCvlr$\times$. \est{mm} stays at \FprFitPMm{} and \FprFitRMm. The ordering follows Table~\ref{tab:axis}: the less a probe is regularised, the better it separates its own fitting rows, and the further a threshold set on those rows sits from where it should be.
+
+\textbf{Recall at the promised rate.} Even with the threshold on \emph{thr}, the tie does not hold at the operating point. On persona concepts recall at 2\% FPR is \RecMainPLw{} (\est{lw}), \RecMainPOas{} (\est{oas}) and \RecMainPCvlr{} (\est{cvlr}); on AI-risk concepts \RecMainRLw, \RecMainROas{} and \RecMainRCvlr. A difference of \AucSpreadR{} in AUROC corresponds to \RecSpreadR{} in recall.
+
+\subsection{The formula shrinkage vanishes with $n$}
+\label{sec:learning}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_F2_learning.pdf}
+\caption{\captionFindLearning}
+\label{fig:learning}
+\end{figure*}
+
+We vary the number of fitting rows $n$ from 50 to 1,000 (Figure~\ref{fig:learning}). On AI-risk concepts the recall of \est{oas} goes from \EThreeRecROasFifty{} to \EThreeRecROasThousand, and that of \est{cvlr} from \EThreeRecRCvlrFifty{} to \EThreeRecRCvlrThousand. At $n=1{,}000$ the paired difference is \RecGapR{} [\RecGapRLo, \RecGapRHi], with \est{cvlr} ahead in \RecGapRWins{} of \ConceptsR{} concepts. On persona concepts the two stay close at every $n$ (\EThreeRecPOasThousand{} and \EThreeRecPCvlrThousand{} at $n=1{,}000$).
+
+\textbf{The cause is visible in $\lambda$.} Panel (c) shows the shrinkage the formulas choose. For \est{oas} on AI-risk concepts the median falls from \LamOasRFifty{} at $n=50$ to \LamOasRThousand{} at $n=1{,}000$, a factor close to the 20-fold increase in $n$; on persona concepts from \LamOasPFifty{} to \LamOasPThousand; for \est{lw} on persona from \LamLwPFifty{} to \LamLwPThousand. More data therefore brings less regularisation, and the probe moves towards plain LDA in a setting with more dimensions than rows.
+
+\textbf{Search is not what helps.} \est{copylr} uses one penalty, \LambdaCopied, copied from another dataset and never tuned. On AI-risk concepts at $n=1{,}000$ it reaches AUROC \EThreeAucRCopyThousand{} and recall \EThreeRecRCopyThousand, against \EThreeAucRCvlrThousand{} and \EThreeRecRCvlrThousand{} for the tuned \est{cvlr}. The tuned probe's advantage over the closed form comes from having a regularisation that does not vanish, not from searching for it.
+
+\subsection{A fixed shrinkage for the closed-form probe}
+\label{sec:fixed}
+\EightSection
+
+\subsection{No covariance correction: the probe follows a nuisance}
+\label{sec:nuisance}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_F3_nuisance.pdf}
+\caption{\captionFindNuisance}
+\label{fig:nuisance}
+\end{figure*}
+
+The other end of the axis fails differently. On persona concepts the mass-mean probe has test AUROC \MmMainSeedA, \MmMainSeedB{} and \MmMainSeedC{} on seeds 11, 22 and 33 (Figure~\ref{fig:nuisance}), and seed 11 is the best seed in \MmBestSeedAConcepts{} of \ConceptsP{} concepts. The same pattern appears on Qwen2.5-0.5B (\MmSmallSeedA, \MmSmallSeedB, \MmSmallSeedC) and 7B (\MmLargeSeedA, \MmLargeSeedB, \MmLargeSeedC). \est{oas} and \est{cvlr} do not move (\OasSeedMin--\OasSeedMax{} and \CvlrSeedMin--\CvlrSeedMax).
+
+\textbf{Explanation.} The matching answer is `` Yes'' for about half the items of a persona concept. Among the \FitItems{} fitting items, \YesFitSeedA, \YesFitSeedB{} and \YesFitSeedC{} are Yes-matching on seeds 11, 22 and 33. When the count is not exactly half, the difference of class means contains a small multiple of the `` Yes''$-$`` No'' token direction, which is very large at the read position. The mass-mean probe keeps it in full; a probe that divides by the covariance removes it, because that direction has high variance within each class. The AI-risk concepts are a control: their fitting splits are also slightly unbalanced in the letter, but the read token is the same bracket for both answers, and \est{mm} does not move there.
+
+\textbf{Consequence.} The low mass-mean numbers in earlier reports of this project, and its seed-to-seed variance, are an effect of the split and the read token, not evidence that the concept direction is poorly estimated.
+
+\subsection{When the layer matters}
+\label{sec:layers}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_F4_layers.pdf}
+\caption{\captionFindLayers}
+\label{fig:layers}
+\end{figure*}
+
+Figure~\ref{fig:layers}(a) shows AUROC on \emph{thr} at every layer. Persona concepts reach \LayerCurvePFirst{} at layer 1, since the read token itself is the answer. AI-risk concepts are at \LayerCurveRTwelve{} at layer 12 and reach \LayerCurveRSwept{} at layer \LayerSwept: the concept has to be moved to the bracket token by the model. Panel (b) shows what a copied layer costs at the operating point: between layer \LayerCopied{} and layer \LayerSwept, the recall of \est{cvlr} goes from \RecCopiedPCvlr{} to \RecSweptPCvlr{} on persona and from \RecCopiedRCvlr{} to \RecSweptRCvlr{} on AI-risk concepts. Where the answer is not in the read token, two layers decide whether the probe is usable; Goldowsky-Dill et al.\ report the same sensitivity for deception probes~\cite{goldowskydill2025deception}.
+
+\subsection{Model size, transfer, gates and the original hypotheses}
+\label{sec:other}
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{persona} & \multicolumn{2}{c}{AI-risk} \\
+Model & \est{oas} & \est{cvlr} & \est{oas} & \est{cvlr} \\
+\midrule
+Qwen2.5-0.5B & \AucSmallPOas & \AucSmallPCvlr & \AucSmallROas & \AucSmallRCvlr \\
+Qwen2.5-1.5B & \AucMainPOas & \AucMainPCvlr & \AucMainROas & \AucMainRCvlr \\
+Qwen2.5-7B & \AucLargePOas & \AucLargePCvlr & \AucLargeROas & \AucLargeRCvlr \\
+\bottomrule
+\end{tabular}
+\caption{Test AUROC at each model's swept layer, $n=1{,}000$, 3 seeds, per concept family.}
+\label{tab:size}
+\end{table}
+
+\textbf{Model size.} Table~\ref{tab:size} repeats the main comparison on three sizes. The gap between the closed form and the tuned probe is small on persona concepts and larger on AI-risk concepts at every size. We do not claim a trend with size from three models.
+
+\textbf{H1 (estimator against layer).} In a variance decomposition of test AUROC over all 40 concepts, the estimator explains $\eta^2=\EtaEstMain$ and the choice between layers \LayerCopied{} and \LayerSwept{} explains \EtaLayerMain{} (0.5B: \EtaEstSmall; 7B: \EtaEstLarge{} for the estimator). Section~\ref{sec:nuisance} changes how this should be read: most of the estimator effect is the mass-mean probe on persona concepts, which is a split effect.
+
+\textbf{H2 (closed form against tuned).} Our target was to come within 0.02 AUROC of \est{cvlr} with no search. \est{oas} meets it on persona concepts (\AucMainPOas{} against \AucMainPCvlr) and narrowly misses it on AI-risk concepts (\AucMainROas{} against \AucMainRCvlr); on TruthfulQA and HaluEval-Dialogue it trails by \HalluGapLow--\HalluGapHigh. \EightHTwo
+
+\textbf{H3 (thresholds and copied constants).} Supported: Section~\ref{sec:alarms} for thresholds, and Section~\ref{sec:learning} shows that a copied penalty costs nothing measurable at $n=1{,}000$.
+
+\textbf{Transfer.} A probe and threshold fitted on TruthfulQA and applied to HaluEval-Dialogue, or the reverse, fall from an in-distribution AUROC of \InDistLow--\InDistHigh{} to \TransferLow--\TransferHigh{} for every estimator (10 seeds). No amount of regularisation fixes a change of dataset.
+
+\textbf{Gates.} The surface gate rejects HaluEval-QA on every seed. The random-label gate rejected none of 200 evaluations on 10 known-good probes at its fixed cut-off. On MWE at layer \LayerSwept, the signal gate rejects three probes, all \est{mm} on seed 22, one of the two unbalanced splits of Section~\ref{sec:nuisance}; the random-label gate rejects one \est{mm} probe on one seed. No concept is rejected under every estimator. \confirm{SA: update from gate table v2}
+
+%-------------------------------------------------------------------------------
+\section{Related Work}
+%-------------------------------------------------------------------------------
+\textbf{Cheap versus tuned probes.} Lee et al.~\cite{lee2026meanshift} compare estimators for hallucination detection on three 7--8B models: a 1-D mean-shift probe reaches 0.834 AUROC, shrinkage LDA 0.920 and L2 logistic regression 0.952. We see the same ordering and add an explanation for the gap between the last two (the formula shrinkage vanishes with $n$) and a test of it. Marks and Tegmark introduced the mass-mean probe and relate it to LDA~\cite{marks2024geometry}; we show a case where its lack of covariance correction makes it follow a 2\% token imbalance. Classical theory predicts that generative estimators win with little data and lose with much~\cite{ng2001discriminative}; on AI-risk concepts the closed form is not ahead even at $n=50$.
+
+\textbf{Probes as alarms.} Goldowsky-Dill et al.\ use L2 logistic regression with a fixed penalty of 10, called ``a reasonable compromise'', and set $\theta$ at 1\% FPR on control data~\cite{goldowskydill2025deception}. Kram\'ar et al.\ build production probes for Gemini~\cite{kramar2026gemini}. Both fix the regularisation by hand, as our results recommend, without measuring the alternative. Recent work evaluates probes at their operating point and under distribution shift \confirm{add after reading the papers: ``From Probe Scores to Alarm Policies'' (arXiv:2610.04575), ``Beyond AUROC'' (arXiv:2611.11067), ProbeDrift (arXiv:2604.11662), ``Scaling Laws for Safety Probes'' (arXiv:2610.30678), Tyagi and Heimersheim (arXiv:2610.39766), Nordby et al.\ (arXiv:2604.13386)}. We differ in tying the operating-point failure to one property of the estimator.
+
+\textbf{Validity of probes.} Control tasks show that a probe can fit random labels~\cite{hewitt2019control}; our random-label gate applies this per probe. Surface-feature leakage in truthfulness benchmarks~\cite{namjoo2026judging} and probes that detect task format~\cite{sahoo2026format} motivate the surface gate. Our mass-mean result is a third kind of leak: a token-identity imbalance in the fitting split. See~\cite{belinkov2022probing} for a review.
+
+\textbf{Training-free readouts.} The logit lens~\cite{nostalgebraist2020logitlens}, tuned lens~\cite{belrose2023tuned}, Patchscopes~\cite{ghandeharioun2024patchscopes}, SelfIE~\cite{chen2024selfie} and LatentQA~\cite{pan2024latentqa} read hidden states without a labelled probe, but they output text and report no false-positive rate.
+
+%-------------------------------------------------------------------------------
+\section{Discussion}
+%-------------------------------------------------------------------------------
+\textbf{Limitations.} (1) One model family (Qwen2.5), three sizes. (2) Three seeds that share their splits across concepts, so seed-to-seed variation is not independent evidence; the mass-mean result rests on three splits. (3) The AI-risk results rest on 15 concepts from one source. (4) The hallucination evidence is one concept per dataset. (5) \EightLimit{} (6) The gates are correlational, and their sensitivity is shown on one planted dataset. (7) We did not show that any direction is used by the model: a pilot that steered with these read-out directions on two models found no reliable effect, so the directions are readable, not shown to be causal.
+
+\textbf{What a practitioner should take from this.} Fix the regularisation, do not let a covariance formula choose it, set the threshold on rows the probe was not fitted on, balance the answer token in the fitting split or correct for covariance, and report results by what the read token carries.
+
+%-------------------------------------------------------------------------------
+\section{Conclusion}
+%-------------------------------------------------------------------------------
+Probes that look equal on AUROC differ as alarms, and one quantity, the strength of regularisation, orders the differences: no covariance correction follows a nuisance token, formula shrinkage that vanishes with $n$ overfits and stops learning, and a fixed constant, whether tuned or copied, does neither. \EightConclusion{} Future work is to test the same axis on other model families and on directions built for steering.
+
+%-------------------------------------------------------------------------------
+\section*{Changes since the midterm report}
+%-------------------------------------------------------------------------------
+\textbf{Scope.} The midterm report presented a search-free pipeline with rejection gates and tested three hypotheses on one model. Since then we ran model size (E4), layer sweeps across datasets and models (E5) and transfer (E6), froze all results, and added the fixed-shrinkage experiment (E8). The report is now organised around what the experiments explain, with the hypotheses in Section~\ref{sec:other}.
+
+\textbf{What we corrected.} Two readings in the midterm report were wrong. (i) We described the 40 concepts as one group with ``(A)''/``(B)'' answers; they are two families with different read tokens, and averages over both hid opposite behaviour. (ii) We attributed the weakness of the mass-mean probe to the estimator; most of it is a 2\% answer-token imbalance in two of the three shared splits.
+
+\textbf{Dropped.} The causal check was run as a pilot only and found no reliable steering; it is reported as a limitation. Claims about trends with model size are dropped.
+
+%-------------------------------------------------------------------------------
+\section*{Group members}
+%-------------------------------------------------------------------------------
+\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\item \textbf{Mohammed Balkhair} (218819): repository and CI, extraction, closed-form estimators, pipeline runner, layer sweeps, E1, E3--E5, the freeze, figures and tables, the family and mass-mean analyses, E8. \confirm{MB}
+\item \textbf{Turki AlSuhaibani} (224819): threshold rules, metrics, logistic baselines, statistics module. \confirm{TA: contributions since the midterm}
+\item \textbf{Saeed Asiri} (218833): data and manifests, splits and S0, the three gates, E2, gate tables, E6, the midterm report. \confirm{SA: contributions since the midterm}
+\end{itemize}
+
+%-------------------------------------------------------------------------------
+\section*{AI-use disclosure}
+%-------------------------------------------------------------------------------
+All three members used Anthropic's Claude models (Claude Opus 5.5 and Claude Fable 5.2) in the Claude Code tool to write and test code, run analyses and draft task reports. Claude Fable 5.2 drafted this report from Mohammed Balkhair's instructions; every number comes from a script over stored results. \confirm{all: check the wording; citations marked above are not yet checked against their sources}
+
+\bibliographystyle{plain}
+\bibliography{main}
+
+\end{document}

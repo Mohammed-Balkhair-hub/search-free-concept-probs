@@ -1,0 +1,23 @@
+# E8: shrinkage LDA with a fixed, hand-set shrinkage λ. Read by scripts/shrinkage_sweep.py and
+# scripts/analyse_shrinkage.py only (not merged into base.yaml).
+#
+# λ = 0.1 was chosen on the pilot cell (qwen1.5b, mwe, layer 18) after looking at test results there.
+# Every `confirm` cell was fixed before it was run and is not used to choose λ.
+shrinkage:
+  primary_lambda: 0.1
+  lambda_grid: [0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 0.99, 1.0]
+  formula_estimators: [lw, oas]            # refitted with the same solver, to check against the frozen file
+  seeds: [11, 22, 33]
+  out_dir: results/shrinkage
+  analysis_file: docs/analysis/E8.md
+  check_tolerance: 0.002                   # largest allowed |AUROC here − AUROC in the frozen file| for lw and oas
+  # `plan` names the experiment plan in base.yaml that gives the concepts and the cache.
+  cells:
+    - {plan: E3_mwe, model: qwen1.5b, dataset: mwe, layer: 18, role: pilot, n_grid: [50, 100, 250, 500, 1000]}
+    - {plan: E1, model: qwen1.5b, dataset: mwe, layer: 16, role: confirm, n_grid: [1000]}
+    - {plan: E4_qwen0.5b, model: qwen0.5b, dataset: mwe, layer: 16, role: confirm, n_grid: [1000]}
+    - {plan: E4_qwen0.5b, model: qwen0.5b, dataset: mwe, layer: 14, role: confirm, n_grid: [1000]}
+    - {plan: E3_tqa, model: qwen1.5b, dataset: tqa, layer: 18, role: confirm, n_grid: [50, 100, 250, 500, 818]}
+    - {plan: E3_halud, model: qwen1.5b, dataset: halud, layer: 18, role: confirm, n_grid: [50, 100, 250, 500, 1000]}
+    - {plan: E4_qwen7b, model: qwen7b, dataset: mwe, layer: 18, role: confirm, n_grid: [1000]}
+    - {plan: E4_qwen7b, model: qwen7b, dataset: mwe, layer: 16, role: confirm, n_grid: [1000]}
