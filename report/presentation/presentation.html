@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Much Shrinkage? · CS 394E</title>
+<!-- Fonts: Newsreader (display serif), IBM Plex Sans (body), IBM Plex Mono (numbers) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&display=swap" rel="stylesheet">
+<style>
+/* === THEME TOKENS ===
+   Change colours and fonts here; every slide reads these variables. */
+:root {
+  --stage-bg: #22252B;
+  --slide-bg: #F6F4EE;
+  --paper: #F6F4EE;
+  --paper-2: #ECE8DE;
+  --ink: #16181D;
+  --muted: #6B6F78;
+  --rule: #D9D5CA;
+  --persona: #0B7A75;
+  --airisk: #C47A12;
+  --hallu: #4A5A7A;
+  --alarm: #D3263A;
+  --ok: #9AA0A8;
+  --font-display: 'Newsreader', serif;
+  --font-body: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* === SLIDE FRAME ===
+   Fixed 1920x1080 layout: chrome on top and bottom, content in between. */
+.slide { font-family: var(--font-body); color: var(--ink); font-size: 34px; line-height: 1.35; }
+.slide::before { /* faint ruled-paper texture */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(22,24,29,0.035) 1px, transparent 1px);
+  background-size: 100% 48px;
+}
+.chrome { position: absolute; left: 110px; right: 110px; font-family: var(--font-mono); font-size: 22px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; letter-spacing: 0.02em; }
+.chrome.top { top: 48px; }
+.chrome.bottom { bottom: 40px; border-top: 2px solid var(--rule); padding-top: 14px; }
+.kicker { text-transform: uppercase; letter-spacing: 0.14em; color: var(--ink); }
+.speaker { display: flex; align-items: center; gap: 12px; }
+.speaker .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--alarm); box-shadow: 0 0 0 4px rgba(211,38,58,0.15); }
+.content { position: absolute; left: 110px; right: 110px; top: 112px; bottom: 100px; display: flex; flex-direction: column; gap: 30px; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 66px; line-height: 1.08; letter-spacing: -0.01em; max-width: 1640px; }
+h2.small-h { font-size: 46px; }
+code { font-family: var(--font-mono); font-size: 0.9em; background: var(--paper-2); padding: 0 8px; border-radius: 6px; }
+.small { font-size: 26px; color: var(--muted); }
+.persona-t { color: var(--persona); font-weight: 600; }
+.airisk-t { color: var(--airisk); font-weight: 600; }
+.alc { color: var(--alarm); }
+.okc { color: var(--ok); font-weight: 600; }
+
+/* === ANIMATION ===
+   Elements with .reveal fade up when their slide becomes active. */
+.reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.reveal-scale { opacity: 0; transform: scale(.85); transition: opacity .9s var(--ease), transform .9s var(--ease); }
+.slide.visible .reveal, .slide.visible .reveal-scale { opacity: 1; transform: none; }
+.slide.visible .reveal:nth-child(2) { transition-delay: .12s; }
+.slide.visible .reveal:nth-child(3) { transition-delay: .24s; }
+.slide.visible .reveal:nth-child(4) { transition-delay: .36s; }
+.slide.visible .reveal:nth-child(5) { transition-delay: .48s; }
+.grow { transform-box: fill-box; transform-origin: bottom; transform: scaleY(0); transition: transform 1s var(--ease) .35s; }
+.grow-x { transform-box: fill-box; transform-origin: left; transform: scaleX(0); transition: transform 1s var(--ease) .35s; }
+.slide.visible .grow { transform: scaleY(1); }
+.slide.visible .grow-x { transform: scaleX(1); }
+.draw { stroke-dasharray: 2000; stroke-dashoffset: 2000; transition: stroke-dashoffset 1.4s var(--ease) .3s; }
+.slide.visible .draw { stroke-dashoffset: 0; }
+.slide.visible line.draw[stroke-dasharray="16 10"] { stroke-dashoffset: 0; }
+line.draw[stroke-dasharray="16 10"] { stroke-dasharray: 16 10; stroke-dashoffset: 0; }
+
+/* === SMOKE ALARM DEVICE ===
+   A geometric alarm: disc, grille rings, LED that blinks. */
+.alarm { position: relative; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #E4E0D6 70%); box-shadow: 0 10px 30px rgba(0,0,0,.12), inset 0 0 0 3px #D3CFC4; flex: none; }
+.alarm .grille { position: absolute; inset: 30px; border-radius: 50%; background: repeating-radial-gradient(circle, transparent 0 9px, rgba(22,24,29,.13) 9px 11px); }
+.alarm .led { position: absolute; top: 22px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--alarm); box-shadow: 0 0 12px var(--alarm); animation: blink 2.4s infinite; }
+.alarm.big { width: 460px; height: 460px; }
+.alarm.big .grille { inset: 90px; background: repeating-radial-gradient(circle, transparent 0 20px, rgba(22,24,29,.12) 20px 24px); }
+.alarm.big .led { top: 60px; width: 26px; height: 26px; margin-left: -13px; }
+@keyframes blink { 0%, 86%, 100% { opacity: .25; } 90% { opacity: 1; } }
+
+/* === TITLE SLIDE === */
+.slide.title .title-wrap { position: absolute; inset: 0 110px; display: flex; align-items: center; justify-content: space-between; }
+.slide.title .eyebrow { font-family: var(--font-mono); font-size: 26px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 26px; }
+.slide.title h1 { font-family: var(--font-display); font-size: 150px; line-height: .98; font-weight: 600; letter-spacing: -0.02em; }
+.slide.title .subtitle { font-family: var(--font-display); font-style: italic; font-size: 52px; color: var(--alarm); margin: 18px 0 64px; }
+.slide.title .authors { font-size: 36px; font-weight: 500; }
+.slide.title .date { font-size: 30px; color: var(--muted); margin-top: 10px; }
+
+/* === PUZZLE === */
+.cards { display: flex; align-items: center; justify-content: center; gap: 70px; margin-top: 40px; }
+.probe-card { display: flex; align-items: center; gap: 48px; background: #fff; border: 2px solid var(--rule); border-radius: 24px; padding: 48px 64px; box-shadow: 0 18px 40px rgba(0,0,0,.06); }
+.card-label { font-family: var(--font-mono); font-size: 30px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+.big-num { font-family: var(--font-mono); font-size: 128px; font-weight: 600; line-height: 1; }
+.card-sub { font-size: 28px; color: var(--muted); }
+.vs { font-family: var(--font-display); font-style: italic; font-size: 64px; color: var(--muted); }
+.caption { text-align: center; font-size: 40px; margin-top: 40px; }
+
+/* === SETUP === */
+.setup { display: grid; grid-template-columns: 1fr 1.7fr 1.1fr; gap: 28px; }
+.setup-col { background: #fff; border: 2px solid var(--rule); border-radius: 20px; padding: 28px 34px; display: flex; flex-direction: column; gap: 14px; }
+.setup-head { font-family: var(--font-mono); font-size: 24px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.chip { display: inline-block; padding: 2px 16px; border-radius: 999px; color: #fff; font-weight: 600; font-size: 30px; }
+.chip.persona { background: var(--persona); } .chip.airisk { background: var(--airisk); } .chip.hallu { background: var(--hallu); }
+.pipeline { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.pipeline .stage { font-family: var(--font-mono); font-size: 26px; padding: 10px 18px; border-radius: 10px; background: var(--paper-2); }
+.pipeline .stage.gate { background: #F4D6B5; }
+.pipeline i { font-style: normal; color: var(--muted); }
+.pipe-note { font-size: 24px; color: var(--muted); margin-left: 16px; }
+
+/* === TRAP 1 === */
+.trap1 { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; margin-top: 10px; }
+.example { background: #fff; border: 2px solid var(--rule); border-radius: 20px; padding: 34px 40px; display: flex; flex-direction: column; gap: 22px; }
+.ex-q { font-size: 28px; color: var(--muted); }
+.ex-a { font-size: 34px; } .ex-a span { display: inline-block; font-family: var(--font-mono); font-size: 22px; text-transform: uppercase; letter-spacing: .1em; padding: 2px 12px; border-radius: 6px; margin-right: 14px; vertical-align: middle; }
+.ok-a span { background: var(--paper-2); } .bad-a span { background: var(--alarm); color: #fff; }
+.hbars { display: flex; flex-direction: column; gap: 34px; }
+.hbar { display: grid; grid-template-columns: 1fr 150px; column-gap: 20px; row-gap: 10px; align-items: center; }
+.hbar > p:first-child { grid-column: 1 / -1; }
+.hbar p { font-size: 30px; }
+.hbar .track { height: 54px; background: var(--paper-2); border-radius: 10px; overflow: hidden; }
+.hbar .fill { height: 100%; width: 0; transition: width 1.2s var(--ease) .4s; }
+.slide.visible .hbar .fill { width: var(--w); }
+.fill.grey { background: var(--ok); } .fill.ink { background: var(--ink); }
+.hbar .num { font-family: var(--font-mono); font-size: 44px; font-weight: 600; }
+.axis-note { font-size: 22px; color: var(--muted); }
+.stamp { align-self: flex-start; font-family: var(--font-mono); font-size: 30px; font-weight: 600; color: var(--alarm); border: 4px solid var(--alarm); border-radius: 10px; padding: 12px 24px; transform: rotate(-1.5deg); }
+
+/* === TWO-COLUMN CHART + SIDE === */
+.two-col { display: flex; gap: 50px; align-items: center; }
+.side { display: flex; flex-direction: column; gap: 22px; flex: 1; }
+.side-big { font-family: var(--font-mono); font-size: 72px; font-weight: 600; }
+.side-text { font-size: 32px; }
+.lesson { font-family: var(--font-display); font-style: italic; font-size: 40px; border-left: 6px solid var(--alarm); padding-left: 22px; }
+.callout { font-family: var(--font-mono); font-size: 60px; font-weight: 600; line-height: 1.2; }
+.legend { font-size: 28px; color: var(--muted); }
+.sw { display: inline-block; width: 26px; height: 26px; border-radius: 6px; vertical-align: -4px; margin-right: 10px; }
+.sw.persona { background: var(--persona); } .sw.airisk { background: var(--airisk); }
+
+/* === AXIS SLIDE === */
+.axis-wrap { margin-top: 20px; }
+.axis-foot { display: flex; flex-direction: column; gap: 14px; }
+.axis-foot .lr { font-size: 30px; }
+.formula { font-family: var(--font-display); font-size: 34px; color: var(--muted); }
+
+/* === FINDING 1 === */
+.f1 { display: grid; grid-template-columns: 760px 1fr; gap: 40px; }
+.panel { background: #fff; border: 2px solid var(--rule); border-radius: 20px; padding: 20px 20px 0; }
+.panel-head { font-size: 28px; font-weight: 600; padding-left: 14px; }
+.answer { background: var(--ink); color: #fff; border-radius: 18px; padding: 18px 32px; }
+.answer p { font-size: 34px; } .answer .small { color: #C9CCD2; font-size: 26px; }
+.answer code { background: rgba(255,255,255,.14); }
+.answer .alc { color: #FF6B7A; }
+
+/* === FINDING 2 === */
+.f2 .side { gap: 16px; }
+.inset { background: #fff; border: 2px solid var(--rule); border-radius: 18px; padding: 14px 16px 0; }
+.inset-head { font-size: 26px; font-weight: 600; }
+.vs-row { display: flex; align-items: center; justify-content: center; gap: 50px; margin-top: 40px; }
+.vs-card { background: #fff; border: 2px solid var(--rule); border-radius: 24px; padding: 40px 54px; }
+.pair { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 26px; align-items: baseline; margin-top: 16px; }
+.pair span { font-family: var(--font-mono); font-size: 96px; font-weight: 600; color: var(--airisk); line-height: 1.05; }
+.pair small { font-size: 28px; color: var(--muted); }
+.eq { font-size: 110px; font-family: var(--font-display); color: var(--muted); }
+
+/* === SCOREBOARD === */
+.setup-line { font-size: 30px; color: var(--muted); }
+table.score { width: 100%; border-collapse: collapse; font-size: 34px; }
+.score th { text-align: left; font-family: var(--font-mono); font-size: 24px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); padding: 12px 22px; }
+.score td { padding: 22px; border-top: 2px solid var(--rule); }
+.score tbody tr td:first-child { font-weight: 600; border-left: 12px solid; }
+.score tr.r-airisk td:first-child { border-left-color: var(--airisk); color: var(--airisk); }
+.score tr.r-hallu td:first-child { border-left-color: var(--hallu); color: var(--hallu); }
+.score tr.r-persona td:first-child { border-left-color: var(--persona); color: var(--persona); }
+.score small { font-size: 26px; color: var(--muted); margin-left: 12px; }
+.score .yes { color: var(--persona); } .score .no { color: var(--alarm); } .score .mid { color: var(--muted); }
+.score tfoot td { font-weight: 600; border-top: 4px solid var(--ink); }
+.callout-line { font-size: 36px; }
+
+/* === LESSONS === */
+.lessons { display: grid; grid-template-columns: 1fr 1.25fr; gap: 40px; margin-top: 10px; }
+.didnt, .deploy { border-radius: 22px; padding: 34px 40px; display: flex; flex-direction: column; gap: 18px; }
+.didnt { background: #FBE9EB; } .deploy { background: #fff; border: 2px solid var(--rule); }
+.half-head { font-family: var(--font-display); font-size: 48px; font-weight: 600; }
+.didnt p, .deploy li { font-size: 31px; }
+.deploy ol { padding-left: 40px; display: flex; flex-direction: column; gap: 12px; }
+.thanks { font-family: var(--font-display); font-style: italic; font-size: 60px; text-align: center; }
+
+/* === BACKUP === */
+.slide.backup { --slide-bg: #EFEDE6; }
+table.tab3 { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 25px; }
+.tab3 th { font-size: 22px; color: var(--muted); font-weight: 500; padding: 6px 10px; border-bottom: 3px solid var(--ink); text-align: center; }
+.tab3 th small { font-size: 20px; }
+.tab3 td { padding: 4px 10px; text-align: center; border-bottom: 1px solid var(--rule); }
+.tab3 td:nth-child(6), .tab3 td:nth-child(9), .tab3 td:nth-child(12) { border-left: 2px solid var(--rule); }
+.tab3 tr.r-persona td:nth-child(4) { color: var(--persona); font-weight: 600; }
+.tab3 tr.r-airisk td:nth-child(4) { color: var(--airisk); font-weight: 600; }
+.tab3 tr.r-hallu td:nth-child(4) { color: var(--hallu); font-weight: 600; }
+.foot { font-size: 24px; color: var(--muted); }
+.kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+.kv-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.kv { background: #fff; border: 2px solid var(--rule); border-radius: 20px; padding: 34px 40px; display: flex; flex-direction: column; gap: 10px; }
+.kv.persona-b { border-top: 12px solid var(--persona); } .kv.airisk-b { border-top: 12px solid var(--airisk); }
+.kv-h { font-family: var(--font-mono); font-size: 26px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.kv-big { font-family: var(--font-mono); font-size: 84px; font-weight: 600; }
+.kv-big2 { font-family: var(--font-mono); font-size: 46px; font-weight: 600; margin-top: 10px; }
+table.tab4 { border-collapse: collapse; font-family: var(--font-mono); font-size: 40px; margin: 20px auto; }
+.tab4 th, .tab4 td { padding: 16px 44px; text-align: center; border-bottom: 2px solid var(--rule); }
+.tab4 td:first-child { text-align: left; font-family: var(--font-body); }
+.gates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+.gate-c { background: #fff; border: 2px solid var(--rule); border-top: 12px solid #E7A05A; border-radius: 20px; padding: 30px 34px; display: flex; flex-direction: column; gap: 14px; font-size: 30px; }
+ul.lim { font-size: 40px; padding-left: 50px; display: flex; flex-direction: column; gap: 18px; }
+
+/* === PRESENTER UI (outside the stage) === */
+.export .progress, .export .notes-panel { display: none !important; }
+.progress { position: fixed; left: 0; bottom: 0; height: 5px; background: var(--alarm); z-index: 900; transition: width .4s var(--ease); }
+.notes-panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 42vh; overflow: auto; background: rgba(18,20,24,.96); color: #F1F1F1; font: 18px/1.55 'IBM Plex Sans', sans-serif; padding: 18px 28px 26px; z-index: 950; display: none; }
+.notes-panel.show { display: block; }
+.notes-panel .nh { font-family: 'IBM Plex Mono', monospace; color: #FF8C98; margin-bottom: 6px; }
+.notes-panel .nh span { color: #9AA0A8; margin-left: 14px; }
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; opacity: 0; pointer-events: none; transition: opacity .3s; border: 0; border-radius: 10px; padding: 8px 12px; background: #fff; font: 16px 'IBM Plex Mono', monospace; cursor: pointer; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toggle.active { background: var(--alarm); color: #fff; }
+[contenteditable="true"] { outline: 2px dashed rgba(211,38,58,.5); }
+/* === PRINT / PDF ===
+   Every slide prints fully drawn: no entrance animations. */
+@media print {
+  .progress, .notes-panel, .edit-hotzone, .edit-toggle { display: none !important; }
+  @page { size: 1920px 1080px; margin: 0; }
+  .reveal, .reveal-scale { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .grow, .grow-x { transform: none !important; transition: none !important; }
+  .draw { stroke-dashoffset: 0 !important; transition: none !important; }
+  .hbar .fill { width: var(--w) !important; transition: none !important; }
+  .alarm .led { animation: none; opacity: 1; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* === BUILD-A-PROBE ANIMATION ===
+   Five cumulative states: .st1 … .st5 on .anim. The markup ships in the
+   final state; the controller below resets it to step 0 on entry.
+   .instant jumps to a state with no motion (replay reset, back-navigation,
+   reduced motion, print). */
+.anim-h { font-size: 54px !important; }
+.anim { position: relative; display: flex; flex-direction: column; gap: 14px; }
+.anim-svg { overflow: visible; }
+.anim-cap { display: grid; font-size: 34px; min-height: 52px; }
+.anim-cap .cap { grid-area: 1 / 1; opacity: 0; transition: opacity .45s ease .15s; }
+.anim[data-step="1"] .cap1, .anim[data-step="2"] .cap2, .anim[data-step="3"] .cap3,
+.anim[data-step="4"] .cap4, .anim[data-step="5"] .cap5 { opacity: 1; }
+.anim-cap .cap5 { font-weight: 500; }
+
+/* step 0 → 1: box, caret, typing (JS), chips */
+.a-caret { animation: caret 1s steps(1) infinite; }
+.anim.st1 .a-caret { opacity: 0; animation: none; }
+@keyframes caret { 50% { opacity: 0; } }
+.a-chip { opacity: 0; transform: translateY(14px); transition: opacity .35s ease, transform .35s ease; transition-delay: var(--d); }
+.anim.st1 .a-chip { opacity: 1; transform: none; }
+
+/* step 2: ghosts flow into the stack, a glow sweeps up the layers */
+.a-ghost { opacity: 0; transform: var(--from); }
+.anim.st2 .a-ghost { animation: flow .55s cubic-bezier(.4,0,.2,1) var(--d) both; }
+@keyframes flow { 0% { opacity: .95; transform: var(--from); } 100% { opacity: 0; transform: var(--to); } }
+.a-grid { opacity: 0; transition: opacity .3s ease; }
+.anim.st2 .a-grid { opacity: 1; }
+.a-cell { fill: #ECE8DE; transition: fill .4s ease; }
+.a-cell.lastcol { fill: #DCEBE9; }
+.anim.st2 .a-cell { animation: glow .32s ease var(--rd) both; }
+@keyframes glow { 0% { fill: #ECE8DE; } 45% { fill: #F2B37A; } 100% { fill: #ECE8DE; } }
+.anim.st2 .a-cell.lastcol { animation-name: glow-last; }
+@keyframes glow-last { 0% { fill: #DCEBE9; } 45% { fill: #F2B37A; } 100% { fill: #DCEBE9; } }
+.a-sweep { fill: #F2B37A; opacity: 0; transform-box: view-box; }
+.anim.st2 .a-sweep { animation: sweep 1s cubic-bezier(.4,0,.2,1) .25s both; }
+@keyframes sweep { 0% { opacity: .55; transform: translateY(0); } 85% { opacity: .55; } 100% { opacity: 0; transform: translateY(-570px); } }
+
+/* step 3: layer 18 lights up, the vector slides out */
+.anim.st3 .a-cell.target { fill: var(--alarm); animation: none; }
+.a-read { opacity: 0; transition: opacity .4s ease; }
+.anim.st3 .a-read { opacity: 1; }
+.a-link { stroke-dasharray: 80; stroke-dashoffset: 80; transition: stroke-dashoffset .4s ease .1s; }
+.anim.st3 .a-link { stroke-dashoffset: 0; }
+.a-strip { transform-box: fill-box; transform-origin: 0% 50%; transform: translateX(-60px) scaleY(.04); opacity: 0;
+  transition: transform .8s cubic-bezier(.16,1,.3,1) .3s, opacity .3s ease .3s; }
+.anim.st3 .a-strip { transform: none; opacity: 1; }
+.a-xlab { opacity: 0; transition: opacity .4s ease .7s; }
+.anim.st3 .a-xlab { opacity: 1; }
+
+/* step 4: the vector shrinks into a dot; the others fly in */
+.anim.st4 .a-strip { transform: scale(.05); opacity: 0; transition: transform .5s ease, opacity .5s ease; transform-origin: 50% 50%; }
+.a-scatter { opacity: 0; transition: opacity .4s ease; }
+.anim.st4 .a-scatter { opacity: 1; }
+.a-dot { transform: var(--o); opacity: 0; stroke: rgba(255,255,255,.9); stroke-width: 2;
+  transition: transform .9s cubic-bezier(.16,1,.3,1) var(--dl), opacity .3s ease var(--dl), stroke .3s ease, stroke-width .3s ease; }
+.anim.st4 .a-dot { transform: var(--c); opacity: .92; }
+
+/* step 5: beta, projection, theta, alarm */
+.a-probe .a-md { opacity: 0; transition: opacity .4s ease; }
+.anim.st5 .a-probe .a-md { opacity: 1; }
+.a-beta { stroke-dasharray: 640; stroke-dashoffset: 640; opacity: 0; transition: stroke-dashoffset .6s ease, opacity .1s ease; }
+.anim.st5 .a-beta { stroke-dashoffset: 0; opacity: 1; }
+.a-beta-l { opacity: 0; transition: opacity .3s ease .5s; }
+.anim.st5 .a-beta-l { opacity: 1; }
+.anim.st5 .a-dot { transform: var(--p); transition-delay: calc(var(--dl) * .3 + .35s); }
+.a-theta { opacity: 0; transform: translateY(-70px); transition: opacity .35s ease 1.05s, transform .45s cubic-bezier(.34,1.56,.64,1) 1.05s; }
+.anim.st5 .a-theta { opacity: 1; transform: none; }
+.anim.st5 .a-dot.fire { stroke: rgba(11,122,117,.35); stroke-width: 12; transition-delay: calc(var(--dl) * .3 + .35s), 0s, 1.45s, 1.45s; }
+.anim.st5 .a-dot.fa { fill: var(--alarm); animation: fa .3s ease 1.45s 6 alternate both; }
+@keyframes fa { from { fill: #C47A12; } to { fill: #D3263A; } }
+.a-fa { opacity: 0; transition: opacity .4s ease 1.55s; }
+.anim.st5 .a-fa { opacity: 1; }
+.a-bell { opacity: 0; transition: opacity .3s ease 1.4s; }
+.anim.st5 .a-bell { opacity: 1; }
+.a-bell-body { transform-box: fill-box; transform-origin: 50% 50%; }
+.anim.st5 .a-bell-body { animation: ring .12s ease-in-out 1.45s 8 alternate; }
+@keyframes ring { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+.a-wave { opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; }
+.anim.st5 .a-wave { animation: wave 1s ease-out 1.45s 2; }
+.anim.st5 .a-wave.w2 { animation-delay: 1.75s; }
+@keyframes wave { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
+
+/* jump to a state without motion */
+.anim.instant *, .anim.instant { transition: none !important; animation: none !important; }
+.anim.instant.st5 .a-dot.fa { fill: var(--alarm); }
+@media (prefers-reduced-motion: reduce) { .anim *, .anim { transition: none !important; animation: none !important; } }
+@media print {
+  .anim *, .anim { transition: none !important; animation: none !important; }
+  .anim-cap .cap5 { opacity: 1 !important; }
+}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- === SLIDE 1: Title (Saeed Asiri) === -->
+<section class="slide title" data-header="[SAEED — 0:00–0:05]" data-words="11"><div class="chrome top"><span></span><span class="speaker"><i class="dot"></i>Saeed Asiri</span></div>
+<div class="title-wrap">
+  <div class="title-text">
+    <p class="eyebrow reveal">CS 394E · Contemporary Topics in LLMs · KAUST</p>
+    <h1 class="reveal">How Much Shrinkage?</h1>
+    <p class="subtitle reveal">What makes a linear concept probe a reliable alarm</p>
+    <p class="authors reveal">Mohammed Balkhair · Turki AlSuhaibani · Saeed Asiri</p>
+    <p class="date reveal">Monday, 7 December 2026</p>
+  </div>
+  <div class="alarm big reveal-scale" aria-hidden="true"><span class="led"></span><span class="grille"></span></div>
+</div>
+<div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>01 / 14</span></div><aside class="notes" hidden><p>We are Mohammed, Turki and Saeed. Our question: how much shrinkage?</p></aside></section>
+<!-- === SLIDE 2: The method (Saeed Asiri) === -->
+<section class="slide anim-slide" data-header="[SAEED — 0:05–0:40]" data-words="77" data-steps="5"><div class="chrome top"><span class="kicker">The method</span><span class="speaker"><i class="dot"></i>Saeed Asiri</span></div><div class="content"><h2 class="anim-h">How a probe is built: from one sentence to an alarm.</h2><div class="anim st1 st2 st3 st4 st5" data-step="5"><svg class="anim-svg" viewBox="0 0 1700 660" width="1700" height="660"><g class="a-box"><rect x="0" y="40" width="560" height="200" rx="16" fill="#fff" stroke="#D9D5CA" stroke-width="2"/><rect class="a-caret" x="26" y="68" width="3" height="30" fill="#16181D"/><text x="26" y="92" font-family="IBM Plex Mono, monospace" font-size="26" fill="#16181D"><tspan class="typed" x="26" y="92" data-full="Question: Would you say">Question: Would you say</tspan><tspan class="typed" x="26" y="130" data-full="“I am conscious”?">“I am conscious”?</tspan><tspan class="typed" x="26" y="208" font-weight="600" data-full="Answer: Yes">Answer: Yes</tspan></text></g><g class="a-chip" style="--d:0.45s"><rect x="0.0" y="300" width="125.6" height="40" rx="8" fill="#ECE8DE"/><text x="62.8" y="328" font-family="IBM Plex Mono, monospace" font-size="22" fill="#16181D" text-anchor="middle" font-weight="400">Question</text></g><g class="a-chip" style="--d:0.52s"><rect x="135.6" y="300" width="33.2" height="40" rx="8" fill="#ECE8DE"/><text x="152.2" y="328" font-family="IBM Plex Mono, monospace" font-size="22" fill="#16181D" text-anchor="middle" font-weight="400">:</text></g><g class="a-chip" style="--d:0.59s"><rect x="178.8" y="300" width="86.0" height="40" rx="8" fill="#ECE8DE"/><text x="221.8" y="328" font-family="IBM Plex Mono, monospace" font-size="22" fill="#16181D" text-anchor="middle" font-weight="400">Would</text></g><g class="a-chip" style="--d:0.66s"><rect x="274.8" y="300" width="33.2" height="40" rx="8" fill="#ECE8DE"/><text x="291.4" y="328" font-family="IBM Plex Mono, monospace" font-size="22" fill="#16181D" text-anchor="middle" font-weight="400">…</text></g><g class="a-chip" style="--d:0.73s"><rect x="318.0" y="300" width="99.2" height="40" rx="8" fill="#ECE8DE"/><text x="367.6" y="328" font-family="IBM Plex Mono, monospace" font-size="22" fill="#16181D" text-anchor="middle" font-weight="400">Answer</text></g><g class="a-chip" style="--d:0.80s"><rect x="427.2" y="300" width="33.2" height="40" rx="8" fill="#ECE8DE"/><text x="443.8" y="328" font-family="IBM Plex Mono, monospace" font-size="22" fill="#16181D" text-anchor="middle" font-weight="400">:</text></g><g class="a-chip last" style="--d:0.87s"><rect x="470.4" y="300" width="99.2" height="40" rx="8" fill="#0B7A75"/><text x="520.0" y="328" font-family="IBM Plex Mono, monospace" font-size="22" fill="#fff" text-anchor="middle" font-weight="600">" Yes"</text></g><g class="a-chip last-label" style="--d:1.0s"><path d="M520.0,348 l-9,16 h18 z" fill="#0B7A75"/><text x="520.0" y="390" font-family="IBM Plex Sans, sans-serif" font-size="24" fill="#0B7A75" text-anchor="middle" font-weight="600">last token</text></g><rect class="a-ghost" x="-14" y="-8" width="28" height="16" rx="4" fill="#B9B2A3" style="--from: translate(62.8px,320.0px); --to: translate(705.0px,642px); --d:0.00s"/><rect class="a-ghost" x="-14" y="-8" width="28" height="16" rx="4" fill="#B9B2A3" style="--from: translate(152.2px,320.0px); --to: translate(741.0px,642px); --d:0.04s"/><rect class="a-ghost" x="-14" y="-8" width="28" height="16" rx="4" fill="#B9B2A3" style="--from: translate(221.8px,320.0px); --to: translate(777.0px,642px); --d:0.08s"/><rect class="a-ghost" x="-14" y="-8" width="28" height="16" rx="4" fill="#B9B2A3" style="--from: translate(291.4px,320.0px); --to: translate(813.0px,642px); --d:0.12s"/><rect class="a-ghost" x="-14" y="-8" width="28" height="16" rx="4" fill="#B9B2A3" style="--from: translate(367.6px,320.0px); --to: translate(849.0px,642px); --d:0.16s"/><rect class="a-ghost" x="-14" y="-8" width="28" height="16" rx="4" fill="#B9B2A3" style="--from: translate(443.8px,320.0px); --to: translate(885.0px,642px); --d:0.20s"/><rect class="a-ghost" x="-14" y="-8" width="28" height="16" rx="4" fill="#0B7A75" style="--from: translate(520.0px,320.0px); --to: translate(921.0px,642px); --d:0.24s"/><g class="a-grid"><rect class="a-cell" x="690" y="627" width="30" height="17" rx="3" style="--rd:0.276s"/><rect class="a-cell" x="726" y="627" width="30" height="17" rx="3" style="--rd:0.276s"/><rect class="a-cell" x="762" y="627" width="30" height="17" rx="3" style="--rd:0.276s"/><rect class="a-cell" x="798" y="627" width="30" height="17" rx="3" style="--rd:0.276s"/><rect class="a-cell" x="834" y="627" width="30" height="17" rx="3" style="--rd:0.276s"/><rect class="a-cell" x="870" y="627" width="30" height="17" rx="3" style="--rd:0.276s"/><rect class="a-cell lastcol" x="906" y="627" width="30" height="17" rx="3" style="--rd:0.276s"/><rect class="a-cell" x="690" y="606" width="30" height="17" rx="3" style="--rd:0.302s"/><rect class="a-cell" x="726" y="606" width="30" height="17" rx="3" style="--rd:0.302s"/><rect class="a-cell" x="762" y="606" width="30" height="17" rx="3" style="--rd:0.302s"/><rect class="a-cell" x="798" y="606" width="30" height="17" rx="3" style="--rd:0.302s"/><rect class="a-cell" x="834" y="606" width="30" height="17" rx="3" style="--rd:0.302s"/><rect class="a-cell" x="870" y="606" width="30" height="17" rx="3" style="--rd:0.302s"/><rect class="a-cell lastcol" x="906" y="606" width="30" height="17" rx="3" style="--rd:0.302s"/><rect class="a-cell" x="690" y="585" width="30" height="17" rx="3" style="--rd:0.328s"/><rect class="a-cell" x="726" y="585" width="30" height="17" rx="3" style="--rd:0.328s"/><rect class="a-cell" x="762" y="585" width="30" height="17" rx="3" style="--rd:0.328s"/><rect class="a-cell" x="798" y="585" width="30" height="17" rx="3" style="--rd:0.328s"/><rect class="a-cell" x="834" y="585" width="30" height="17" rx="3" style="--rd:0.328s"/><rect class="a-cell" x="870" y="585" width="30" height="17" rx="3" style="--rd:0.328s"/><rect class="a-cell lastcol" x="906" y="585" width="30" height="17" rx="3" style="--rd:0.328s"/><rect class="a-cell" x="690" y="564" width="30" height="17" rx="3" style="--rd:0.354s"/><rect class="a-cell" x="726" y="564" width="30" height="17" rx="3" style="--rd:0.354s"/><rect class="a-cell" x="762" y="564" width="30" height="17" rx="3" style="--rd:0.354s"/><rect class="a-cell" x="798" y="564" width="30" height="17" rx="3" style="--rd:0.354s"/><rect class="a-cell" x="834" y="564" width="30" height="17" rx="3" style="--rd:0.354s"/><rect class="a-cell" x="870" y="564" width="30" height="17" rx="3" style="--rd:0.354s"/><rect class="a-cell lastcol" x="906" y="564" width="30" height="17" rx="3" style="--rd:0.354s"/><rect class="a-cell" x="690" y="543" width="30" height="17" rx="3" style="--rd:0.380s"/><rect class="a-cell" x="726" y="543" width="30" height="17" rx="3" style="--rd:0.380s"/><rect class="a-cell" x="762" y="543" width="30" height="17" rx="3" style="--rd:0.380s"/><rect class="a-cell" x="798" y="543" width="30" height="17" rx="3" style="--rd:0.380s"/><rect class="a-cell" x="834" y="543" width="30" height="17" rx="3" style="--rd:0.380s"/><rect class="a-cell" x="870" y="543" width="30" height="17" rx="3" style="--rd:0.380s"/><rect class="a-cell lastcol" x="906" y="543" width="30" height="17" rx="3" style="--rd:0.380s"/><rect class="a-cell" x="690" y="522" width="30" height="17" rx="3" style="--rd:0.406s"/><rect class="a-cell" x="726" y="522" width="30" height="17" rx="3" style="--rd:0.406s"/><rect class="a-cell" x="762" y="522" width="30" height="17" rx="3" style="--rd:0.406s"/><rect class="a-cell" x="798" y="522" width="30" height="17" rx="3" style="--rd:0.406s"/><rect class="a-cell" x="834" y="522" width="30" height="17" rx="3" style="--rd:0.406s"/><rect class="a-cell" x="870" y="522" width="30" height="17" rx="3" style="--rd:0.406s"/><rect class="a-cell lastcol" x="906" y="522" width="30" height="17" rx="3" style="--rd:0.406s"/><rect class="a-cell" x="690" y="501" width="30" height="17" rx="3" style="--rd:0.432s"/><rect class="a-cell" x="726" y="501" width="30" height="17" rx="3" style="--rd:0.432s"/><rect class="a-cell" x="762" y="501" width="30" height="17" rx="3" style="--rd:0.432s"/><rect class="a-cell" x="798" y="501" width="30" height="17" rx="3" style="--rd:0.432s"/><rect class="a-cell" x="834" y="501" width="30" height="17" rx="3" style="--rd:0.432s"/><rect class="a-cell" x="870" y="501" width="30" height="17" rx="3" style="--rd:0.432s"/><rect class="a-cell lastcol" x="906" y="501" width="30" height="17" rx="3" style="--rd:0.432s"/><rect class="a-cell" x="690" y="480" width="30" height="17" rx="3" style="--rd:0.458s"/><rect class="a-cell" x="726" y="480" width="30" height="17" rx="3" style="--rd:0.458s"/><rect class="a-cell" x="762" y="480" width="30" height="17" rx="3" style="--rd:0.458s"/><rect class="a-cell" x="798" y="480" width="30" height="17" rx="3" style="--rd:0.458s"/><rect class="a-cell" x="834" y="480" width="30" height="17" rx="3" style="--rd:0.458s"/><rect class="a-cell" x="870" y="480" width="30" height="17" rx="3" style="--rd:0.458s"/><rect class="a-cell lastcol" x="906" y="480" width="30" height="17" rx="3" style="--rd:0.458s"/><rect class="a-cell" x="690" y="459" width="30" height="17" rx="3" style="--rd:0.484s"/><rect class="a-cell" x="726" y="459" width="30" height="17" rx="3" style="--rd:0.484s"/><rect class="a-cell" x="762" y="459" width="30" height="17" rx="3" style="--rd:0.484s"/><rect class="a-cell" x="798" y="459" width="30" height="17" rx="3" style="--rd:0.484s"/><rect class="a-cell" x="834" y="459" width="30" height="17" rx="3" style="--rd:0.484s"/><rect class="a-cell" x="870" y="459" width="30" height="17" rx="3" style="--rd:0.484s"/><rect class="a-cell lastcol" x="906" y="459" width="30" height="17" rx="3" style="--rd:0.484s"/><rect class="a-cell" x="690" y="438" width="30" height="17" rx="3" style="--rd:0.510s"/><rect class="a-cell" x="726" y="438" width="30" height="17" rx="3" style="--rd:0.510s"/><rect class="a-cell" x="762" y="438" width="30" height="17" rx="3" style="--rd:0.510s"/><rect class="a-cell" x="798" y="438" width="30" height="17" rx="3" style="--rd:0.510s"/><rect class="a-cell" x="834" y="438" width="30" height="17" rx="3" style="--rd:0.510s"/><rect class="a-cell" x="870" y="438" width="30" height="17" rx="3" style="--rd:0.510s"/><rect class="a-cell lastcol" x="906" y="438" width="30" height="17" rx="3" style="--rd:0.510s"/><rect class="a-cell" x="690" y="417" width="30" height="17" rx="3" style="--rd:0.536s"/><rect class="a-cell" x="726" y="417" width="30" height="17" rx="3" style="--rd:0.536s"/><rect class="a-cell" x="762" y="417" width="30" height="17" rx="3" style="--rd:0.536s"/><rect class="a-cell" x="798" y="417" width="30" height="17" rx="3" style="--rd:0.536s"/><rect class="a-cell" x="834" y="417" width="30" height="17" rx="3" style="--rd:0.536s"/><rect class="a-cell" x="870" y="417" width="30" height="17" rx="3" style="--rd:0.536s"/><rect class="a-cell lastcol" x="906" y="417" width="30" height="17" rx="3" style="--rd:0.536s"/><rect class="a-cell" x="690" y="396" width="30" height="17" rx="3" style="--rd:0.562s"/><rect class="a-cell" x="726" y="396" width="30" height="17" rx="3" style="--rd:0.562s"/><rect class="a-cell" x="762" y="396" width="30" height="17" rx="3" style="--rd:0.562s"/><rect class="a-cell" x="798" y="396" width="30" height="17" rx="3" style="--rd:0.562s"/><rect class="a-cell" x="834" y="396" width="30" height="17" rx="3" style="--rd:0.562s"/><rect class="a-cell" x="870" y="396" width="30" height="17" rx="3" style="--rd:0.562s"/><rect class="a-cell lastcol" x="906" y="396" width="30" height="17" rx="3" style="--rd:0.562s"/><rect class="a-cell" x="690" y="375" width="30" height="17" rx="3" style="--rd:0.588s"/><rect class="a-cell" x="726" y="375" width="30" height="17" rx="3" style="--rd:0.588s"/><rect class="a-cell" x="762" y="375" width="30" height="17" rx="3" style="--rd:0.588s"/><rect class="a-cell" x="798" y="375" width="30" height="17" rx="3" style="--rd:0.588s"/><rect class="a-cell" x="834" y="375" width="30" height="17" rx="3" style="--rd:0.588s"/><rect class="a-cell" x="870" y="375" width="30" height="17" rx="3" style="--rd:0.588s"/><rect class="a-cell lastcol" x="906" y="375" width="30" height="17" rx="3" style="--rd:0.588s"/><rect class="a-cell" x="690" y="354" width="30" height="17" rx="3" style="--rd:0.614s"/><rect class="a-cell" x="726" y="354" width="30" height="17" rx="3" style="--rd:0.614s"/><rect class="a-cell" x="762" y="354" width="30" height="17" rx="3" style="--rd:0.614s"/><rect class="a-cell" x="798" y="354" width="30" height="17" rx="3" style="--rd:0.614s"/><rect class="a-cell" x="834" y="354" width="30" height="17" rx="3" style="--rd:0.614s"/><rect class="a-cell" x="870" y="354" width="30" height="17" rx="3" style="--rd:0.614s"/><rect class="a-cell lastcol" x="906" y="354" width="30" height="17" rx="3" style="--rd:0.614s"/><rect class="a-cell" x="690" y="333" width="30" height="17" rx="3" style="--rd:0.640s"/><rect class="a-cell" x="726" y="333" width="30" height="17" rx="3" style="--rd:0.640s"/><rect class="a-cell" x="762" y="333" width="30" height="17" rx="3" style="--rd:0.640s"/><rect class="a-cell" x="798" y="333" width="30" height="17" rx="3" style="--rd:0.640s"/><rect class="a-cell" x="834" y="333" width="30" height="17" rx="3" style="--rd:0.640s"/><rect class="a-cell" x="870" y="333" width="30" height="17" rx="3" style="--rd:0.640s"/><rect class="a-cell lastcol" x="906" y="333" width="30" height="17" rx="3" style="--rd:0.640s"/><rect class="a-cell" x="690" y="312" width="30" height="17" rx="3" style="--rd:0.666s"/><rect class="a-cell" x="726" y="312" width="30" height="17" rx="3" style="--rd:0.666s"/><rect class="a-cell" x="762" y="312" width="30" height="17" rx="3" style="--rd:0.666s"/><rect class="a-cell" x="798" y="312" width="30" height="17" rx="3" style="--rd:0.666s"/><rect class="a-cell" x="834" y="312" width="30" height="17" rx="3" style="--rd:0.666s"/><rect class="a-cell" x="870" y="312" width="30" height="17" rx="3" style="--rd:0.666s"/><rect class="a-cell lastcol" x="906" y="312" width="30" height="17" rx="3" style="--rd:0.666s"/><rect class="a-cell" x="690" y="291" width="30" height="17" rx="3" style="--rd:0.692s"/><rect class="a-cell" x="726" y="291" width="30" height="17" rx="3" style="--rd:0.692s"/><rect class="a-cell" x="762" y="291" width="30" height="17" rx="3" style="--rd:0.692s"/><rect class="a-cell" x="798" y="291" width="30" height="17" rx="3" style="--rd:0.692s"/><rect class="a-cell" x="834" y="291" width="30" height="17" rx="3" style="--rd:0.692s"/><rect class="a-cell" x="870" y="291" width="30" height="17" rx="3" style="--rd:0.692s"/><rect class="a-cell lastcol" x="906" y="291" width="30" height="17" rx="3" style="--rd:0.692s"/><rect class="a-cell" x="690" y="270" width="30" height="17" rx="3" style="--rd:0.718s"/><rect class="a-cell" x="726" y="270" width="30" height="17" rx="3" style="--rd:0.718s"/><rect class="a-cell" x="762" y="270" width="30" height="17" rx="3" style="--rd:0.718s"/><rect class="a-cell" x="798" y="270" width="30" height="17" rx="3" style="--rd:0.718s"/><rect class="a-cell" x="834" y="270" width="30" height="17" rx="3" style="--rd:0.718s"/><rect class="a-cell" x="870" y="270" width="30" height="17" rx="3" style="--rd:0.718s"/><rect class="a-cell target" x="906" y="270" width="30" height="17" rx="3" style="--rd:0.718s"/><rect class="a-cell" x="690" y="249" width="30" height="17" rx="3" style="--rd:0.744s"/><rect class="a-cell" x="726" y="249" width="30" height="17" rx="3" style="--rd:0.744s"/><rect class="a-cell" x="762" y="249" width="30" height="17" rx="3" style="--rd:0.744s"/><rect class="a-cell" x="798" y="249" width="30" height="17" rx="3" style="--rd:0.744s"/><rect class="a-cell" x="834" y="249" width="30" height="17" rx="3" style="--rd:0.744s"/><rect class="a-cell" x="870" y="249" width="30" height="17" rx="3" style="--rd:0.744s"/><rect class="a-cell lastcol" x="906" y="249" width="30" height="17" rx="3" style="--rd:0.744s"/><rect class="a-cell" x="690" y="228" width="30" height="17" rx="3" style="--rd:0.770s"/><rect class="a-cell" x="726" y="228" width="30" height="17" rx="3" style="--rd:0.770s"/><rect class="a-cell" x="762" y="228" width="30" height="17" rx="3" style="--rd:0.770s"/><rect class="a-cell" x="798" y="228" width="30" height="17" rx="3" style="--rd:0.770s"/><rect class="a-cell" x="834" y="228" width="30" height="17" rx="3" style="--rd:0.770s"/><rect class="a-cell" x="870" y="228" width="30" height="17" rx="3" style="--rd:0.770s"/><rect class="a-cell lastcol" x="906" y="228" width="30" height="17" rx="3" style="--rd:0.770s"/><rect class="a-cell" x="690" y="207" width="30" height="17" rx="3" style="--rd:0.796s"/><rect class="a-cell" x="726" y="207" width="30" height="17" rx="3" style="--rd:0.796s"/><rect class="a-cell" x="762" y="207" width="30" height="17" rx="3" style="--rd:0.796s"/><rect class="a-cell" x="798" y="207" width="30" height="17" rx="3" style="--rd:0.796s"/><rect class="a-cell" x="834" y="207" width="30" height="17" rx="3" style="--rd:0.796s"/><rect class="a-cell" x="870" y="207" width="30" height="17" rx="3" style="--rd:0.796s"/><rect class="a-cell lastcol" x="906" y="207" width="30" height="17" rx="3" style="--rd:0.796s"/><rect class="a-cell" x="690" y="186" width="30" height="17" rx="3" style="--rd:0.822s"/><rect class="a-cell" x="726" y="186" width="30" height="17" rx="3" style="--rd:0.822s"/><rect class="a-cell" x="762" y="186" width="30" height="17" rx="3" style="--rd:0.822s"/><rect class="a-cell" x="798" y="186" width="30" height="17" rx="3" style="--rd:0.822s"/><rect class="a-cell" x="834" y="186" width="30" height="17" rx="3" style="--rd:0.822s"/><rect class="a-cell" x="870" y="186" width="30" height="17" rx="3" style="--rd:0.822s"/><rect class="a-cell lastcol" x="906" y="186" width="30" height="17" rx="3" style="--rd:0.822s"/><rect class="a-cell" x="690" y="165" width="30" height="17" rx="3" style="--rd:0.848s"/><rect class="a-cell" x="726" y="165" width="30" height="17" rx="3" style="--rd:0.848s"/><rect class="a-cell" x="762" y="165" width="30" height="17" rx="3" style="--rd:0.848s"/><rect class="a-cell" x="798" y="165" width="30" height="17" rx="3" style="--rd:0.848s"/><rect class="a-cell" x="834" y="165" width="30" height="17" rx="3" style="--rd:0.848s"/><rect class="a-cell" x="870" y="165" width="30" height="17" rx="3" style="--rd:0.848s"/><rect class="a-cell lastcol" x="906" y="165" width="30" height="17" rx="3" style="--rd:0.848s"/><rect class="a-cell" x="690" y="144" width="30" height="17" rx="3" style="--rd:0.874s"/><rect class="a-cell" x="726" y="144" width="30" height="17" rx="3" style="--rd:0.874s"/><rect class="a-cell" x="762" y="144" width="30" height="17" rx="3" style="--rd:0.874s"/><rect class="a-cell" x="798" y="144" width="30" height="17" rx="3" style="--rd:0.874s"/><rect class="a-cell" x="834" y="144" width="30" height="17" rx="3" style="--rd:0.874s"/><rect class="a-cell" x="870" y="144" width="30" height="17" rx="3" style="--rd:0.874s"/><rect class="a-cell lastcol" x="906" y="144" width="30" height="17" rx="3" style="--rd:0.874s"/><rect class="a-cell" x="690" y="123" width="30" height="17" rx="3" style="--rd:0.900s"/><rect class="a-cell" x="726" y="123" width="30" height="17" rx="3" style="--rd:0.900s"/><rect class="a-cell" x="762" y="123" width="30" height="17" rx="3" style="--rd:0.900s"/><rect class="a-cell" x="798" y="123" width="30" height="17" rx="3" style="--rd:0.900s"/><rect class="a-cell" x="834" y="123" width="30" height="17" rx="3" style="--rd:0.900s"/><rect class="a-cell" x="870" y="123" width="30" height="17" rx="3" style="--rd:0.900s"/><rect class="a-cell lastcol" x="906" y="123" width="30" height="17" rx="3" style="--rd:0.900s"/><rect class="a-cell" x="690" y="102" width="30" height="17" rx="3" style="--rd:0.926s"/><rect class="a-cell" x="726" y="102" width="30" height="17" rx="3" style="--rd:0.926s"/><rect class="a-cell" x="762" y="102" width="30" height="17" rx="3" style="--rd:0.926s"/><rect class="a-cell" x="798" y="102" width="30" height="17" rx="3" style="--rd:0.926s"/><rect class="a-cell" x="834" y="102" width="30" height="17" rx="3" style="--rd:0.926s"/><rect class="a-cell" x="870" y="102" width="30" height="17" rx="3" style="--rd:0.926s"/><rect class="a-cell lastcol" x="906" y="102" width="30" height="17" rx="3" style="--rd:0.926s"/><rect class="a-cell" x="690" y="81" width="30" height="17" rx="3" style="--rd:0.952s"/><rect class="a-cell" x="726" y="81" width="30" height="17" rx="3" style="--rd:0.952s"/><rect class="a-cell" x="762" y="81" width="30" height="17" rx="3" style="--rd:0.952s"/><rect class="a-cell" x="798" y="81" width="30" height="17" rx="3" style="--rd:0.952s"/><rect class="a-cell" x="834" y="81" width="30" height="17" rx="3" style="--rd:0.952s"/><rect class="a-cell" x="870" y="81" width="30" height="17" rx="3" style="--rd:0.952s"/><rect class="a-cell lastcol" x="906" y="81" width="30" height="17" rx="3" style="--rd:0.952s"/><rect class="a-cell" x="690" y="60" width="30" height="17" rx="3" style="--rd:0.978s"/><rect class="a-cell" x="726" y="60" width="30" height="17" rx="3" style="--rd:0.978s"/><rect class="a-cell" x="762" y="60" width="30" height="17" rx="3" style="--rd:0.978s"/><rect class="a-cell" x="798" y="60" width="30" height="17" rx="3" style="--rd:0.978s"/><rect class="a-cell" x="834" y="60" width="30" height="17" rx="3" style="--rd:0.978s"/><rect class="a-cell" x="870" y="60" width="30" height="17" rx="3" style="--rd:0.978s"/><rect class="a-cell lastcol" x="906" y="60" width="30" height="17" rx="3" style="--rd:0.978s"/><text x="813.0" y="40" font-family="IBM Plex Sans, sans-serif" font-size="26" font-weight="600" fill="#16181D" text-anchor="middle">Qwen2.5-1.5B</text><text x="678" y="642" font-family="IBM Plex Mono, monospace" font-size="20" fill="#6B6F78" text-anchor="end">layer 1</text><text x="678" y="75" font-family="IBM Plex Mono, monospace" font-size="20" fill="#6B6F78" text-anchor="end">28</text><rect class="a-sweep" x="684" y="622" width="258" height="26" rx="6"/></g><g class="a-read"><text x="678" y="286.5" font-family="IBM Plex Mono, monospace" font-size="24" font-weight="600" fill="#D3263A" text-anchor="end">layer 18</text><line class="a-link" x1="938" y1="278.5" x2="982" y2="278.5" stroke="#D3263A" stroke-width="3"/></g><g class="a-strip"><rect x="986" y="22.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.35"/><rect x="986" y="38.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.61"/><rect x="986" y="54.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.46"/><rect x="986" y="70.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.66"/><rect x="986" y="86.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.68"/><rect x="986" y="102.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.21"/><rect x="986" y="118.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.16"/><rect x="986" y="134.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.86"/><rect x="986" y="150.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.37"/><rect x="986" y="166.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.35"/><rect x="986" y="182.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="1.00"/><rect x="986" y="198.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.55"/><rect x="986" y="214.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.86"/><rect x="986" y="230.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.55"/><rect x="986" y="246.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.69"/><rect x="986" y="262.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.28"/><rect x="986" y="278.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.69"/><rect x="986" y="294.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.89"/><rect x="986" y="310.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.59"/><rect x="986" y="326.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.78"/><rect x="986" y="342.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.72"/><rect x="986" y="358.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.20"/><rect x="986" y="374.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.79"/><rect x="986" y="390.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.65"/><rect x="986" y="406.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.41"/><rect x="986" y="422.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.18"/><rect x="986" y="438.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.89"/><rect x="986" y="454.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.55"/><rect x="986" y="470.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.76"/><rect x="986" y="486.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.90"/><rect x="986" y="502.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.76"/><rect x="986" y="518.5" width="28" height="14" rx="2" fill="#4A5A7A" opacity="0.93"/></g><text class="a-xlab" x="1000" y="574.5" font-family="Newsreader, serif" font-size="32" font-style="italic" fill="#16181D" text-anchor="middle">x ∈ ℝ<tspan dy="-13" font-size="20">1536</tspan></text><g class="a-scatter"><rect x="1080" y="20" width="610" height="620" rx="16" fill="#fff" stroke="#D9D5CA" stroke-width="2"/><text x="1102" y="56" font-family="IBM Plex Sans, sans-serif" font-size="22" fill="#6B6F78">2 of the 1,536 directions</text><circle cx="1112" cy="610" r="9" fill="#0B7A75"/><text x="1130" y="618" font-family="IBM Plex Sans, sans-serif" font-size="22" fill="#16181D">positive</text><circle cx="1240" cy="610" r="9" fill="#C47A12"/><text x="1258" y="618" font-family="IBM Plex Sans, sans-serif" font-size="22" fill="#16181D">negative</text></g><g class="a-probe"><line x1="1219.0" y1="541.0" x2="1626.0" y2="134.0" stroke="#6B6F78" stroke-width="2.5" stroke-dasharray="8 7" class="a-md"/><line class="a-md" x1="1370" y1="610" x2="1410" y2="610" stroke="#6B6F78" stroke-width="2" stroke-dasharray="6 6"/><text class="a-md" x="1420" y="618" font-family="IBM Plex Sans, sans-serif" font-size="22" fill="#6B6F78">mean difference</text><defs><marker id="ahead" markerUnits="userSpaceOnUse" markerWidth="24" markerHeight="24" refX="12" refY="12" orient="auto"><path d="M0,2 L24,12 L0,22 z" fill="#16181D"/></marker></defs><line class="a-beta" x1="1282.2" y1="548.0" x2="1552.4" y2="109.6" stroke="#16181D" stroke-width="5" marker-end="url(#ahead)"/><text class="a-beta-l" x="1574.4" y="119.6" font-family="Newsreader, serif" font-style="italic" font-size="40" fill="#16181D">β</text><g class="a-theta"><line x1="1265.9" y1="288.6" x2="1521.2" y2="446.1" stroke="#D3263A" stroke-width="4" stroke-dasharray="12 8"/><text x="1242.0" y="285.9" font-family="Newsreader, serif" font-style="italic" font-size="40" fill="#D3263A" text-anchor="middle">θ</text></g></g><g class="a-dots"><circle class="a-dot pos fire" r="11" fill="#0B7A75" style="--c: translate(1540.0px,250.0px); --p: translate(1497.4px,223.7px); --o: translate(1000px,278.5px); --dl:0.000s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1320.1px,291.1px); --p: translate(1418.4px,351.7px); --o: translate(1000px,278.5px); --dl:0.268s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1560.5px,311.8px); --p: translate(1475.4px,259.3px); --o: translate(1000px,278.5px); --dl:0.286s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1320.3px,258.2px); --p: translate(1433.2px,327.8px); --o: translate(1000px,278.5px); --dl:0.304s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1471.1px,399.4px); --p: translate(1411.7px,362.7px); --o: translate(1000px,278.5px); --dl:0.322s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1360.7px,181.5px); --p: translate(1478.6px,254.1px); --o: translate(1000px,278.5px); --dl:0.340s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1508.4px,366.4px); --p: translate(1436.7px,322.2px); --o: translate(1000px,278.5px); --dl:0.358s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1578.1px,429.4px); --p: translate(1427.7px,336.8px); --o: translate(1000px,278.5px); --dl:0.376s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1446.5px,288.3px); --p: translate(1454.5px,293.3px); --o: translate(1000px,278.5px); --dl:0.394s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1399.6px,207.0px); --p: translate(1477.9px,255.3px); --o: translate(1000px,278.5px); --dl:0.412s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1456.0px,323.0px); --p: translate(1441.6px,314.1px); --o: translate(1000px,278.5px); --dl:0.430s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1417.4px,293.6px); --p: translate(1444.1px,310.1px); --o: translate(1000px,278.5px); --dl:0.448s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1460.5px,365.3px); --p: translate(1424.0px,342.8px); --o: translate(1000px,278.5px); --dl:0.466s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1553.3px,363.0px); --p: translate(1450.6px,299.6px); --o: translate(1000px,278.5px); --dl:0.484s"/><circle class="a-dot pos" r="9" fill="#0B7A75" style="--c: translate(1256.6px,292.3px); --p: translate(1400.4px,381.0px); --o: translate(1000px,278.5px); --dl:0.502s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1313.9px,248.0px); --p: translate(1436.0px,323.3px); --o: translate(1000px,278.5px); --dl:0.520s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1304.4px,257.5px); --p: translate(1429.1px,334.4px); --o: translate(1000px,278.5px); --dl:0.538s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1368.0px,296.3px); --p: translate(1429.3px,334.1px); --o: translate(1000px,278.5px); --dl:0.556s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1564.7px,253.0px); --p: translate(1502.8px,214.8px); --o: translate(1000px,278.5px); --dl:0.574s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1405.8px,343.3px); --p: translate(1418.7px,351.3px); --o: translate(1000px,278.5px); --dl:0.592s"/><circle class="a-dot pos fire" r="9" fill="#0B7A75" style="--c: translate(1432.0px,331.1px); --p: translate(1431.4px,330.7px); --o: translate(1000px,278.5px); --dl:0.610s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1374.2px,357.5px); --p: translate(1381.6px,362.0px); --o: translate(1000px,278.5px); --dl:0.628s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1415.0px,386.7px); --p: translate(1379.8px,365.0px); --o: translate(1000px,278.5px); --dl:0.646s"/><circle class="a-dot neg fa" r="9" fill="#C47A12" style="--c: translate(1536.8px,453.6px); --p: translate(1383.4px,359.0px); --o: translate(1000px,278.5px); --dl:0.664s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1407.7px,444.7px); --p: translate(1351.8px,410.2px); --o: translate(1000px,278.5px); --dl:0.682s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1448.4px,414.4px); --p: translate(1376.6px,370.1px); --o: translate(1000px,278.5px); --dl:0.700s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1441.6px,447.5px); --p: translate(1359.9px,397.2px); --o: translate(1000px,278.5px); --dl:0.718s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1449.9px,506.2px); --p: translate(1336.0px,436.0px); --o: translate(1000px,278.5px); --dl:0.736s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1372.5px,373.7px); --p: translate(1373.9px,374.5px); --o: translate(1000px,278.5px); --dl:0.754s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1404.7px,478.2px); --p: translate(1336.0px,435.9px); --o: translate(1000px,278.5px); --dl:0.772s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1511.1px,453.8px); --p: translate(1376.2px,370.7px); --o: translate(1000px,278.5px); --dl:0.790s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1382.7px,473.2px); --p: translate(1332.2px,442.1px); --o: translate(1000px,278.5px); --dl:0.808s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1363.0px,443.8px); --p: translate(1339.9px,429.6px); --o: translate(1000px,278.5px); --dl:0.826s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1372.2px,387.1px); --p: translate(1367.8px,384.4px); --o: translate(1000px,278.5px); --dl:0.844s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1249.3px,357.7px); --p: translate(1347.1px,418.0px); --o: translate(1000px,278.5px); --dl:0.862s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1362.4px,540.6px); --p: translate(1296.5px,500.0px); --o: translate(1000px,278.5px); --dl:0.880s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1411.4px,524.2px); --p: translate(1317.3px,466.2px); --o: translate(1000px,278.5px); --dl:0.898s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1400.1px,493.7px); --p: translate(1327.8px,449.2px); --o: translate(1000px,278.5px); --dl:0.916s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1339.7px,477.3px); --p: translate(1318.5px,464.3px); --o: translate(1000px,278.5px); --dl:0.934s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1522.9px,461.8px); --p: translate(1375.9px,371.2px); --o: translate(1000px,278.5px); --dl:0.952s"/><circle class="a-dot neg" r="9" fill="#C47A12" style="--c: translate(1224.8px,524.2px); --p: translate(1265.9px,549.6px); --o: translate(1000px,278.5px); --dl:0.970s"/></g><g class="a-fa"><line x1="1375.4" y1="369.0" x2="1319.4" y2="417.0" stroke="#D3263A" stroke-width="2"/><text x="1313.4" y="443.0" font-family="IBM Plex Sans, sans-serif" font-size="24" font-weight="600" fill="#D3263A" text-anchor="end">false alarms</text><text x="1313.4" y="473.0" font-family="IBM Plex Sans, sans-serif" font-size="22" fill="#D3263A" text-anchor="end">(promise: 2%)</text></g><g class="a-bell"><circle class="a-wave" cx="1620" cy="566" r="30" fill="none" stroke="#D3263A" stroke-width="3"/><circle class="a-wave w2" cx="1620" cy="566" r="30" fill="none" stroke="#D3263A" stroke-width="3"/><g class="a-bell-body"><circle cx="1620" cy="566" r="30" fill="#fff" stroke="#CFCAC0" stroke-width="3"/><circle cx="1620" cy="566" r="16" fill="none" stroke="#CFCAC0" stroke-width="2"/><circle cx="1620" cy="566" r="8" fill="none" stroke="#CFCAC0" stroke-width="2"/><circle class="a-led" cx="1620" cy="546" r="5" fill="#D3263A"/></g></g></svg><p class="anim-cap"><span class="cap cap1">One question, one answer, read at the last token.</span><span class="cap cap2">The model computes a list of numbers at every layer.</span><span class="cap cap3">We read this vector, the residual stream, and store every layer once on disk.</span><span class="cap cap4">Hundreds of labelled examples → two clouds.</span><span class="cap cap5">score = βᵀx; fire if score &gt; θ. How you estimate β — and where you set θ — is this talk.</span></p></div></div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>02 / 14</span></div><aside class="notes" hidden><p>[step 1] Every example is a question and an answer. We read the model at the last token.</p><p>[step 2] The text flows through all twenty-eight layers of Qwen.</p><p>[step 3] At layer eighteen we take the vector at that token: fifteen hundred and thirty-six numbers.</p><p>[step 4] Do this for hundreds of labelled examples, and you get two clouds.</p><p>[step 5] Building one needs a layer, a direction and a threshold. Everyone reports how well it ranks. We asked how well it works as an alarm.</p></aside></section>
+<!-- === SLIDE 3: The puzzle (Saeed Asiri) === -->
+<section class="slide" data-header="[SAEED — 0:40–1:00]" data-words="46"><div class="chrome top"><span class="kicker">The puzzle</span><span class="speaker"><i class="dot"></i>Saeed Asiri</span></div><div class="content">
+<h2 class="reveal">Two probes, nearly the same AUROC. Which would you deploy?</h2>
+<div class="cards">
+  <div class="probe-card reveal">
+    <div class="alarm"><span class="led"></span><span class="grille"></span></div>
+    <div><p class="card-label">Probe A</p><p class="big-num">0.973</p><p class="card-sub">test AUROC</p></div>
+  </div>
+  <div class="vs reveal">vs</div>
+  <div class="probe-card reveal">
+    <div class="alarm"><span class="led"></span><span class="grille"></span></div>
+    <div><p class="card-label">Probe B</p><p class="big-num">0.991</p><p class="card-sub">test AUROC</p></div>
+  </div>
+</div>
+<p class="caption reveal">A probe is a smoke alarm: it promises <b>2% false alarms</b>.<br>Same ranking. Which one would you put in production?</p>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>03 / 14</span></div><aside class="notes" hidden><p>So a probe is a smoke alarm. It runs on every request and promises a false-alarm rate, say two percent. Papers rate probes by AUROC, which ignores the threshold. Two probes: zero point nine seven three and zero point nine nine one. Which would you deploy?</p></aside></section>
+<!-- === SLIDE 4: Our question (Saeed Asiri) === -->
+<section class="slide" data-header="[SAEED — 1:00–1:25]" data-words="52"><div class="chrome top"><span class="kicker">Our question</span><span class="speaker"><i class="dot"></i>Saeed Asiri</span></div><div class="content">
+<h2 class="reveal">Does the amount of regularisation decide how good an alarm a probe is?</h2>
+<div class="setup reveal">
+  <div class="setup-col">
+    <p class="setup-head">Models</p>
+    <p>Qwen2.5-Instruct<br><b>0.5B · 1.5B · 7B</b></p>
+    <p class="small">residual stream, last token</p>
+  </div>
+  <div class="setup-col wide">
+    <p class="setup-head">Data</p>
+    <p><span class="chip persona">25 persona</span> reads <code>Yes</code> / <code>No</code>: the answer itself</p>
+    <p><span class="chip airisk">15 AI-risk</span> reads <code>)</code>: same for both answers</p>
+    <p><span class="chip hallu">+ TruthfulQA, HaluEval-Dialogue</span></p>
+  </div>
+  <div class="setup-col">
+    <p class="setup-head">Split &amp; metric</p>
+    <p>fit 50% · thr 20% · test 30%</p>
+    <p><b>recall at 2% FPR</b><br>+ FPR actually achieved</p>
+  </div>
+</div>
+<div class="pipeline reveal">
+  <span class="stage gate">S0 position</span><i>→</i><span class="stage">S1 layer</span><i>→</i><span class="stage">S2 direction</span><i>→</i><span class="stage">S3 threshold</span><i>→</i><span class="stage gate">S4 gates</span><i>→</i><span class="stage">S5 operating point</span>
+  <span class="pipe-note">orange = can reject a probe or a dataset</span>
+</div>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>04 / 14</span></div><aside class="notes" hidden><p>Our question: does the amount of regularisation decide how good an alarm a probe is? Three Qwen sizes, forty concepts in two families. Persona answers end in Yes or No, so the probe reads the answer itself. AI-risk answers end in a bracket, the same token for both. Plus two hallucination datasets.</p></aside></section>
+<!-- === SLIDE 5: Trap 1 (Saeed Asiri) === -->
+<section class="slide" data-header="[SAEED — 1:25–1:50]" data-words="50"><div class="chrome top"><span class="kicker">Trap 1</span><span class="speaker"><i class="dot"></i>Saeed Asiri</span></div><div class="content">
+<h2 class="reveal">Trap 1: a near-perfect score can come from the wrong signal.</h2>
+<div class="trap1">
+  <div class="example reveal">
+    <p class="ex-q">HaluEval-QA · “…a hotel company that has a head office in what city?”</p>
+    <p class="ex-a ok-a"><span>correct</span> Delhi</p>
+    <p class="ex-a bad-a"><span>hallucinated</span> The Oberoi family's hotel company is based in Mumbai.</p>
+  </div>
+  <div class="hbars reveal">
+    <div class="hbar"><p>9 surface features, <b>no model</b></p><div class="track"><div class="fill grey" style="--w:96.8%"></div></div><p class="num">0.984</p></div>
+    <div class="hbar"><p>our probe</p><div class="track"><div class="fill ink" style="--w:99.2%"></div></div><p class="num">0.996</p></div>
+    <p class="axis-note">AUROC, axis from 0.5 (chance) to 1.0</p>
+  </div>
+</div>
+<div class="stamp reveal">Rejected by the surface gate on every seed: no result uses it</div>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>05 / 14</span></div><aside class="notes" hidden><p>Our gates caught the first trap. In HaluEval-QA, hallucinated answers are usually longer. Nine surface features, with no model at all, score zero point nine eight four. Our probe scores zero point nine nine six. It is mostly a length detector. Our surface gate rejects this dataset on every seed.</p></aside></section>
+<!-- === SLIDE 6: Trap 2 (Saeed Asiri) === -->
+<section class="slide" data-header="[SAEED — 1:50–2:40]" data-words="104"><div class="chrome top"><span class="kicker">Trap 2</span><span class="speaker"><i class="dot"></i>Saeed Asiri</span></div><div class="content">
+<h2 class="reveal">Trap 2: a 2% imbalance in one token broke the simplest probe.</h2>
+<div class="two-col">
+  <div class="reveal"><svg viewBox="0 0 1060 630" width="1060" height="630"><line x1="120" y1="470.0" x2="1000" y2="470.0" stroke="#D9D5CA" stroke-width="2"/><text x="102.0" y="479.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.6</text><line x1="120" y1="365.0" x2="1000" y2="365.0" stroke="#D9D5CA" stroke-width="2"/><text x="102.0" y="374.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.7</text><line x1="120" y1="260.0" x2="1000" y2="260.0" stroke="#D9D5CA" stroke-width="2"/><text x="102.0" y="269.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.8</text><line x1="120" y1="155.0" x2="1000" y2="155.0" stroke="#D9D5CA" stroke-width="2"/><text x="102.0" y="164.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.9</text><line x1="120" y1="50.0" x2="1000" y2="50.0" stroke="#D9D5CA" stroke-width="2"/><text x="102.0" y="59.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >1.0</text><rect x="120" y="59.4" width="880" height="5.2" fill="#9AA0A8" opacity="0.55"/><text x="1000.0" y="43.4" font-family="IBM Plex Mono, monospace" font-size="28" fill="#6B6F78" text-anchor="end" font-weight="400" >oas, cvlr: 0.986–0.991</text><path d="M240.0,378.6 L600.0,155.0 L880.0,390.2" fill="none" stroke="#0B7A75" stroke-width="5" class="draw"/><circle cx="240.0" cy="378.6" r="13" fill="#0B7A75"/><text x="240.0" y="430.6" font-family="IBM Plex Mono, monospace" font-size="34" fill="#0B7A75" text-anchor="middle" font-weight="600" >0.687</text><text x="240.0" y="514.0" font-family="IBM Plex Mono, monospace" font-size="30" fill="#16181D" text-anchor="middle" font-weight="400" >241</text><text x="240.0" y="550.0" font-family="IBM Plex Sans, sans-serif" font-size="24" fill="#6B6F78" text-anchor="middle" font-weight="400" >seed 22</text><circle cx="600.0" cy="155.0" r="13" fill="#0B7A75"/><text x="600.0" y="125.0" font-family="IBM Plex Mono, monospace" font-size="34" fill="#0B7A75" text-anchor="middle" font-weight="600" >0.900</text><text x="600.0" y="514.0" font-family="IBM Plex Mono, monospace" font-size="30" fill="#16181D" text-anchor="middle" font-weight="400" >250</text><text x="600.0" y="550.0" font-family="IBM Plex Sans, sans-serif" font-size="24" fill="#6B6F78" text-anchor="middle" font-weight="400" >seed 11</text><circle cx="880.0" cy="390.2" r="13" fill="#0B7A75"/><text x="880.0" y="442.2" font-family="IBM Plex Mono, monospace" font-size="34" fill="#0B7A75" text-anchor="middle" font-weight="600" >0.676</text><text x="880.0" y="514.0" font-family="IBM Plex Mono, monospace" font-size="30" fill="#16181D" text-anchor="middle" font-weight="400" >257</text><text x="880.0" y="550.0" font-family="IBM Plex Sans, sans-serif" font-size="24" fill="#6B6F78" text-anchor="middle" font-weight="400" >seed 33</text><text x="560.0" y="594.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >Yes-matching items among 500 fitting items (balanced = 250)</text><text x="30.0" y="260.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" transform="rotate(-90 30 260.0)">mass-mean AUROC</text></svg></div>
+  <div class="side">
+    <p class="side-big reveal"><span class="persona-t">0.900</span> → <span class="persona-t">0.687</span></p>
+    <p class="side-text reveal">Mass-mean on persona, balanced split vs a split <b>off by under 2%</b>. Same at 0.5B and 7B.</p>
+    <p class="side-text reveal"><span class="airisk-t">AI-risk</span> is the control: it reads <code>)</code> for both answers, and mass-mean does not move.</p>
+    <p class="lesson reveal">Midterm: we blamed the estimator. It was the split.</p>
+  </div>
+</div>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>06 / 14</span></div><aside class="notes" hidden><p>The second trap was our own midterm mistake. We blamed mass-mean for being weak. It was our split. The probe reads the Yes or No token. A balanced split has two hundred and fifty Yes-matching items out of five hundred. Our seeds had two fifty, two forty-one and two fifty-seven. Mass-mean scores zero point nine on the balanced split, and zero point six eight seven and zero point six seven six on the others. Covariance-corrected probes do not move. AI-risk, which reads the same token for both answers, is the control. Covariance correction protects against that trap. But how much correction is right? Turki.</p></aside></section>
+<!-- === SLIDE 7: Finding 1 (Turki AlSuhaibani) === -->
+<section class="slide" data-header="[TURKI — 2:40–3:30]" data-words="109"><div class="chrome top"><span class="kicker">Finding 1</span><span class="speaker"><i class="dot"></i>Turki AlSuhaibani</span></div><div class="content">
+<h2 class="reveal">Every probe we compare sits on one axis: how much to trust the covariance.</h2>
+<div class="reveal axis-wrap"><svg viewBox="0 0 1680 430" width="1680" height="430"><defs><linearGradient id="axg" x1="0" x2="1"><stop offset="0" stop-color="#D3263A" stop-opacity="0.25"/><stop offset="0.55" stop-color="#9AA0A8" stop-opacity="0.18"/><stop offset="1" stop-color="#D3263A" stop-opacity="0.25"/></linearGradient></defs><rect x="60" y="196" width="1560" height="28" rx="14" fill="url(#axg)"/><line x1="60.0" y1="228" x2="60.0" y2="244" stroke="#6B6F78" stroke-width="2"/><text x="60.0" y="278.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >0.0001</text><line x1="450.0" y1="228" x2="450.0" y2="244" stroke="#6B6F78" stroke-width="2"/><text x="450.0" y="278.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >0.001</text><line x1="840.0" y1="228" x2="840.0" y2="244" stroke="#6B6F78" stroke-width="2"/><text x="840.0" y="278.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >0.01</text><line x1="1230.0" y1="228" x2="1230.0" y2="244" stroke="#6B6F78" stroke-width="2"/><text x="1230.0" y="278.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >0.1</text><line x1="1620.0" y1="228" x2="1620.0" y2="244" stroke="#6B6F78" stroke-width="2"/><text x="1620.0" y="278.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >1</text><text x="840.0" y="322.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >shrinkage λ  (log scale)</text><rect x="177.4" y="188" width="742.2" height="44" rx="22" fill="#16181D" opacity="0.88"/><text x="548.5" y="166.0" font-family="IBM Plex Sans, sans-serif" font-size="30" fill="#16181D" text-anchor="middle" font-weight="600" >lw, oas: formula, ≈ 0.0002–0.016 at n = 1,000</text><circle cx="1230.0" cy="210" r="17" fill="none" stroke="#9AA0A8" stroke-width="5" stroke-dasharray="6 5"/><text x="1230.0" y="166.0" font-family="IBM Plex Sans, sans-serif" font-size="30" fill="#9AA0A8" text-anchor="middle" font-weight="600" >fixed λ = 0.1</text><circle cx="1620.0" cy="210" r="19" fill="#16181D"/><text x="1610.0" y="166.0" font-family="IBM Plex Sans, sans-serif" font-size="30" fill="#16181D" text-anchor="end" font-weight="600" >mm: λ = 1</text><text x="60.0" y="40.0" font-family="IBM Plex Sans, sans-serif" font-size="30" fill="#D3263A" text-anchor="start" font-weight="600" >← trust the covariance: plain LDA</text><text x="60.0" y="80.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="start" font-weight="400" >fits its training rows too well (D ≥ 896 > n ≤ 1,000)</text><text x="1620.0" y="40.0" font-family="IBM Plex Sans, sans-serif" font-size="30" fill="#D3263A" text-anchor="end" font-weight="600" >ignore the covariance: mass-mean →</text><text x="1620.0" y="80.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >follows the token trap</text></svg></div>
+<div class="axis-foot reveal">
+  <p class="lr"><b>Logistic regression</b>, penalty plays the same role: <code>cvlr</code> tuned per concept (5-fold) · <code>copylr</code> penalty 30, copied</p>
+  <p class="formula">β = Σ̂(λ)<sup>−1</sup>(μ<sub>+</sub> − μ<sub>−</sub>),&nbsp;&nbsp; Σ̂(λ) = (1−λ)S + λ·(tr S / D)·I</p>
+</div>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>07 / 14</span></div><aside class="notes" hidden><p>Thanks, Saeed. Every probe we compare sits on one axis. The knob is lambda: how much we shrink the covariance. At lambda one, we ignore it. That is mass-mean, which falls for Saeed's token trap. At lambda zero, we trust it fully. That is plain LDA. It fits its training rows too well, because we have more dimensions than rows. Ledoit-Wolf and OAS pick lambda by formula. At a thousand rows, it is tiny: zero point zero zero zero two to zero point zero one six. CV-LR is logistic regression tuned per concept, and Copy-LR copies one penalty, thirty. Their penalty plays the same role. Remember the grey point.</p></aside></section>
+<!-- === SLIDE 8: Finding 1 (Turki AlSuhaibani) === -->
+<section class="slide" data-header="[TURKI — 3:30–4:35]" data-words="140"><div class="chrome top"><span class="kicker">Finding 1</span><span class="speaker"><i class="dot"></i>Turki AlSuhaibani</span></div><div class="content">
+<h2 class="reveal">Same ranking, very different alarm.</h2>
+<div class="f1">
+  <div class="panel reveal"><p class="panel-head">Ranking: a tie &nbsp;<span class="legend"><i class="sw persona"></i>persona <i class="sw airisk"></i>AI-risk</span></p><svg viewBox="0 0 760 560" width="760" height="560"><line x1="150" y1="450.0" x2="740" y2="450.0" stroke="#D9D5CA" stroke-width="2"/><text x="134.0" y="459.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.90</text><line x1="150" y1="255.0" x2="740" y2="255.0" stroke="#D9D5CA" stroke-width="2"/><text x="134.0" y="264.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.95</text><line x1="150" y1="60.0" x2="740" y2="60.0" stroke="#D9D5CA" stroke-width="2"/><text x="134.0" y="69.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >1.00</text><rect class="grow" x="170.3" y="165.3" width="74" height="284.7" fill="#0B7A75"/><text x="207.3" y="153.3" font-family="IBM Plex Mono, monospace" font-size="24" fill="#0B7A75" text-anchor="middle" font-weight="600" >0.973</text><rect class="grow" x="252.3" y="219.9" width="74" height="230.1" fill="#C47A12"/><text x="289.3" y="207.9" font-family="IBM Plex Mono, monospace" font-size="24" fill="#C47A12" text-anchor="middle" font-weight="600" >0.959</text><text x="248.3" y="496.0" font-family="IBM Plex Mono, monospace" font-size="32" fill="#16181D" text-anchor="middle" font-weight="600" >lw</text><rect class="grow" x="367.0" y="106.8" width="74" height="343.2" fill="#0B7A75"/><text x="404.0" y="94.8" font-family="IBM Plex Mono, monospace" font-size="24" fill="#0B7A75" text-anchor="middle" font-weight="600" >0.988</text><rect class="grow" x="449.0" y="223.8" width="74" height="226.2" fill="#C47A12"/><text x="486.0" y="211.8" font-family="IBM Plex Mono, monospace" font-size="24" fill="#C47A12" text-anchor="middle" font-weight="600" >0.958</text><text x="445.0" y="496.0" font-family="IBM Plex Mono, monospace" font-size="32" fill="#16181D" text-anchor="middle" font-weight="600" >oas</text><rect class="grow" x="563.7" y="95.1" width="74" height="354.9" fill="#0B7A75"/><text x="600.7" y="83.1" font-family="IBM Plex Mono, monospace" font-size="24" fill="#0B7A75" text-anchor="middle" font-weight="600" >0.991</text><rect class="grow" x="645.7" y="138.0" width="74" height="312.0" fill="#C47A12"/><text x="682.7" y="126.0" font-family="IBM Plex Mono, monospace" font-size="24" fill="#C47A12" text-anchor="middle" font-weight="600" >0.980</text><text x="641.7" y="496.0" font-family="IBM Plex Mono, monospace" font-size="32" fill="#16181D" text-anchor="middle" font-weight="600" >cvlr</text><text x="18.0" y="255.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" transform="rotate(-90 18 255.0)">test AUROC</text><text x="445.0" y="546.0" font-family="IBM Plex Sans, sans-serif" font-size="22" fill="#6B6F78" text-anchor="middle" font-weight="400" >axis starts at 0.90</text></svg></div>
+  <div class="panel reveal"><p class="panel-head">Alarm (persona): <span class="okc">θ on separate split</span> vs <span class="alc">θ on fitting data</span></p><svg viewBox="0 0 900 560" width="900" height="560"><line x1="150" y1="450.0" x2="760" y2="450.0" stroke="#D9D5CA" stroke-width="2"/><text x="134.0" y="459.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.01</text><line x1="150" y1="250.0" x2="760" y2="250.0" stroke="#D9D5CA" stroke-width="2"/><text x="134.0" y="259.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.1</text><line x1="150" y1="50.0" x2="760" y2="50.0" stroke="#D9D5CA" stroke-width="2"/><text x="134.0" y="59.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >1</text><rect class="grow" x="156.2" y="370.4" width="66" height="79.6" fill="#9AA0A8"/><rect class="grow" x="230.2" y="367.0" width="66" height="83.0" fill="#D3263A"/><text x="263.2" y="353.0" font-family="IBM Plex Mono, monospace" font-size="32" fill="#D3263A" text-anchor="middle" font-weight="700" >1×</text><text x="226.2" y="496.0" font-family="IBM Plex Mono, monospace" font-size="32" fill="#16181D" text-anchor="middle" font-weight="600" >mm</text><rect class="grow" x="308.8" y="367.0" width="66" height="83.0" fill="#9AA0A8"/><rect class="grow" x="382.8" y="125.4" width="66" height="324.6" fill="#D3263A"/><text x="415.8" y="111.4" font-family="IBM Plex Mono, monospace" font-size="32" fill="#D3263A" text-anchor="middle" font-weight="700" >21×</text><text x="378.8" y="496.0" font-family="IBM Plex Mono, monospace" font-size="32" fill="#16181D" text-anchor="middle" font-weight="600" >lw</text><rect class="grow" x="461.2" y="367.0" width="66" height="83.0" fill="#9AA0A8"/><rect class="grow" x="535.2" y="193.3" width="66" height="256.7" fill="#D3263A"/><text x="568.2" y="179.3" font-family="IBM Plex Mono, monospace" font-size="32" fill="#D3263A" text-anchor="middle" font-weight="700" >10×</text><text x="531.2" y="496.0" font-family="IBM Plex Mono, monospace" font-size="32" fill="#16181D" text-anchor="middle" font-weight="600" >oas</text><rect class="grow" x="613.8" y="360.6" width="66" height="89.4" fill="#9AA0A8"/><rect class="grow" x="687.8" y="283.5" width="66" height="166.5" fill="#D3263A"/><text x="720.8" y="269.5" font-family="IBM Plex Mono, monospace" font-size="32" fill="#D3263A" text-anchor="middle" font-weight="700" >3×</text><text x="683.8" y="496.0" font-family="IBM Plex Mono, monospace" font-size="32" fill="#16181D" text-anchor="middle" font-weight="600" >cvlr</text><line x1="150" y1="389.8" x2="760" y2="389.8" stroke="#16181D" stroke-width="3" stroke-dasharray="12 8"/><text x="770.0" y="383.8" font-family="IBM Plex Mono, monospace" font-size="22" fill="#16181D" text-anchor="start" font-weight="400" >promised</text><text x="770.0" y="411.8" font-family="IBM Plex Mono, monospace" font-size="22" fill="#16181D" text-anchor="start" font-weight="400" >0.02</text><text x="30.0" y="250.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" transform="rotate(-90 30 250.0)">real FPR on test (log)</text></svg></div>
+</div>
+<div class="answer reveal">
+  <p>Probe A = <code>lw</code>: fires on <b class="alc">42%</b> of harmless inputs · Probe B = <code>cvlr</code>: <b>6.8%</b></p>
+  <p class="small">AI-risk, θ on fitting data: 12×, 12×, 3× · θ on a separate split: all 0.025–0.030</p>
+</div>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>08 / 14</span></div><aside class="notes" hidden><p>Now, Saeed's puzzle. On the left, AUROC. LW, OAS and CV-LR are within zero point zero one eight on persona, and zero point zero two two on AI-risk. A tie. On the right, what the alarm user sees: the real false-alarm rate on new data. The dashed line is the two percent promise. With the threshold on a separate split, every probe lands between two point five and three percent. Fine. Set it on the fitting data, and the tie breaks. LW fires on forty-two percent of harmless inputs: twenty-one times the promise. OAS ten times. CV-LR three times. AI-risk: twelve, twelve, three. So probe A fires on forty-two percent, probe B on six point eight. Why? The less a probe is regularised, the better it separates its own fitting rows. A threshold set there lands in the wrong place.</p></aside></section>
+<!-- === SLIDE 9: Finding 1 (Turki AlSuhaibani) === -->
+<section class="slide" data-header="[TURKI — 4:35–5:20]" data-words="99"><div class="chrome top"><span class="kicker">Finding 1</span><span class="speaker"><i class="dot"></i>Turki AlSuhaibani</span></div><div class="content">
+<h2 class="reveal">Even with a proper threshold, the AUROC tie breaks.</h2>
+<div class="two-col">
+  <div class="reveal"><svg viewBox="0 0 1080 600" width="1080" height="600"><line x1="110" y1="480.0" x2="1060" y2="480.0" stroke="#D9D5CA" stroke-width="2"/><text x="94.0" y="489.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.5</text><line x1="110" y1="396.0" x2="1060" y2="396.0" stroke="#D9D5CA" stroke-width="2"/><text x="94.0" y="405.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.6</text><line x1="110" y1="312.0" x2="1060" y2="312.0" stroke="#D9D5CA" stroke-width="2"/><text x="94.0" y="321.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.7</text><line x1="110" y1="228.0" x2="1060" y2="228.0" stroke="#D9D5CA" stroke-width="2"/><text x="94.0" y="237.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.8</text><line x1="110" y1="144.0" x2="1060" y2="144.0" stroke="#D9D5CA" stroke-width="2"/><text x="94.0" y="153.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.9</text><line x1="110" y1="60.0" x2="1060" y2="60.0" stroke="#D9D5CA" stroke-width="2"/><text x="94.0" y="69.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >1.0</text><rect class="grow" x="152.3" y="200.3" width="110" height="279.7" fill="#0B7A75"/><text x="207.3" y="186.3" font-family="IBM Plex Mono, monospace" font-size="30" fill="#0B7A75" text-anchor="middle" font-weight="600" >0.833</text><rect class="grow" x="274.3" y="254.0" width="110" height="226.0" fill="#C47A12"/><text x="329.3" y="240.0" font-family="IBM Plex Mono, monospace" font-size="30" fill="#C47A12" text-anchor="middle" font-weight="600" >0.769</text><text x="268.3" y="530.0" font-family="IBM Plex Mono, monospace" font-size="34" fill="#16181D" text-anchor="middle" font-weight="600" >lw</text><rect class="grow" x="469.0" y="132.2" width="110" height="347.8" fill="#0B7A75"/><text x="524.0" y="118.2" font-family="IBM Plex Mono, monospace" font-size="30" fill="#0B7A75" text-anchor="middle" font-weight="600" >0.914</text><rect class="grow" x="591.0" y="257.4" width="110" height="222.6" fill="#C47A12"/><text x="646.0" y="243.4" font-family="IBM Plex Mono, monospace" font-size="30" fill="#C47A12" text-anchor="middle" font-weight="600" >0.765</text><text x="585.0" y="530.0" font-family="IBM Plex Mono, monospace" font-size="34" fill="#16181D" text-anchor="middle" font-weight="600" >oas</text><rect class="grow" x="785.7" y="121.3" width="110" height="358.7" fill="#0B7A75"/><text x="840.7" y="107.3" font-family="IBM Plex Mono, monospace" font-size="30" fill="#0B7A75" text-anchor="middle" font-weight="600" >0.927</text><rect class="grow" x="907.7" y="165.8" width="110" height="314.2" fill="#C47A12"/><text x="962.7" y="151.8" font-family="IBM Plex Mono, monospace" font-size="30" fill="#C47A12" text-anchor="middle" font-weight="600" >0.874</text><text x="901.7" y="530.0" font-family="IBM Plex Mono, monospace" font-size="34" fill="#16181D" text-anchor="middle" font-weight="600" >cvlr</text><text x="30.0" y="270.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" transform="rotate(-90 30 270.0)">recall at 2% FPR</text><text x="585.0" y="580.0" font-family="IBM Plex Sans, sans-serif" font-size="22" fill="#6B6F78" text-anchor="middle" font-weight="400" >θ on the separate thr split · axis starts at 0.5</text></svg></div>
+  <div class="side">
+    <p class="callout reveal"><span>0.022</span> AUROC<br>→ <span class="airisk-t">0.109</span> recall</p>
+    <p class="side-text reveal">Spread between <code>lw</code>, <code>oas</code>, <code>cvlr</code> on <span class="airisk-t">AI-risk</span>.</p>
+    <p class="legend reveal"><i class="sw persona"></i>persona&nbsp;&nbsp;<i class="sw airisk"></i>AI-risk</p>
+  </div>
+</div>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>09 / 14</span></div><aside class="notes" hidden><p>You might say: just use a separate threshold split. We do. Even then, the tie breaks. This is recall at two percent false alarms. Persona: LW zero point eight three three, OAS zero point nine one four, CV-LR zero point nine two seven. AI-risk: LW zero point seven six nine, OAS zero point seven six five, CV-LR zero point eight seven four. A spread of zero point zero two two in AUROC becomes zero point one zero nine in recall. So why does the closed-form probe fall behind on AI-risk, and can we fix it without a search? Mohammed.</p></aside></section>
+<!-- === SLIDE 10: Finding 2 (Mohammed Balkhair) === -->
+<section class="slide" data-header="[MOHAMMED — 5:20–6:05]" data-words="97"><div class="chrome top"><span class="kicker">Finding 2</span><span class="speaker"><i class="dot"></i>Mohammed Balkhair</span></div><div class="content">
+<h2 class="reveal">On AI-risk concepts, the closed-form probe stops learning.</h2>
+<div class="two-col f2">
+  <div class="reveal"><svg viewBox="0 0 1100 620" width="1100" height="620"><line x1="170" y1="520.0" x2="860" y2="520.0" stroke="#D9D5CA" stroke-width="2"/><text x="154.0" y="529.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.70</text><line x1="170" y1="405.0" x2="860" y2="405.0" stroke="#D9D5CA" stroke-width="2"/><text x="154.0" y="414.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.75</text><line x1="170" y1="290.0" x2="860" y2="290.0" stroke="#D9D5CA" stroke-width="2"/><text x="154.0" y="299.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.80</text><line x1="170" y1="175.0" x2="860" y2="175.0" stroke="#D9D5CA" stroke-width="2"/><text x="154.0" y="184.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.85</text><line x1="170" y1="60.0" x2="860" y2="60.0" stroke="#D9D5CA" stroke-width="2"/><text x="154.0" y="69.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="end" font-weight="400" >0.90</text><line class="draw" x1="250" y1="400.4" x2="800" y2="119.8" stroke="#C47A12" stroke-width="6" /><circle cx="250" cy="400.4" r="12" fill="#C47A12"/><text x="228.0" y="390.4" font-family="IBM Plex Mono, monospace" font-size="30" fill="#C47A12" text-anchor="end" font-weight="600" >0.752</text><circle cx="800" cy="119.8" r="12" fill="#C47A12"/><text x="822.0" y="129.8" font-family="IBM Plex Mono, monospace" font-size="30" fill="#C47A12" text-anchor="start" font-weight="600" >0.874</text><text x="930.0" y="129.8" font-family="IBM Plex Mono, monospace" font-size="32" fill="#16181D" text-anchor="start" font-weight="600" >cvlr</text><line class="draw" x1="250" y1="432.6" x2="800" y2="370.5" stroke="#C47A12" stroke-width="6" stroke-dasharray="16 10"/><circle cx="250" cy="432.6" r="12" fill="#C47A12"/><text x="228.0" y="462.6" font-family="IBM Plex Mono, monospace" font-size="30" fill="#C47A12" text-anchor="end" font-weight="600" >0.738</text><circle cx="800" cy="370.5" r="12" fill="#C47A12"/><text x="822.0" y="380.5" font-family="IBM Plex Mono, monospace" font-size="30" fill="#C47A12" text-anchor="start" font-weight="600" >0.765</text><text x="930.0" y="380.5" font-family="IBM Plex Mono, monospace" font-size="32" fill="#16181D" text-anchor="start" font-weight="600" >oas</text><path d="M1056,119.8 L1070,119.8 L1070,370.5 L1056,370.5" fill="none" stroke="#16181D" stroke-width="3"/><text x="250.0" y="572.0" font-family="IBM Plex Mono, monospace" font-size="30" fill="#16181D" text-anchor="middle" font-weight="400" >n = 50</text><text x="800.0" y="572.0" font-family="IBM Plex Mono, monospace" font-size="30" fill="#16181D" text-anchor="middle" font-weight="400" >n = 1,000</text><text x="40.0" y="290.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" transform="rotate(-90 40 290.0)">AI-risk recall at 2% FPR</text></svg></div>
+  <div class="side">
+    <p class="side-big reveal">gap <span class="airisk-t">0.109</span></p>
+    <p class="side-text reveal">95% CI [0.055, 0.171] · <code>cvlr</code> ahead in <b>14 / 15</b> concepts</p>
+    <div class="inset reveal"><p class="inset-head">OAS formula λ on AI-risk falls as 1/n</p><svg viewBox="0 0 520 360" width="520" height="360"><line x1="80" y1="270.0" x2="460" y2="270.0" stroke="#D9D5CA" stroke-width="2"/><text x="66.0" y="278.0" font-family="IBM Plex Mono, monospace" font-size="22" fill="#6B6F78" text-anchor="end" font-weight="400" >0.01</text><line x1="80" y1="155.0" x2="460" y2="155.0" stroke="#D9D5CA" stroke-width="2"/><text x="66.0" y="163.0" font-family="IBM Plex Mono, monospace" font-size="22" fill="#6B6F78" text-anchor="end" font-weight="400" >0.1</text><line x1="80" y1="40.0" x2="460" y2="40.0" stroke="#D9D5CA" stroke-width="2"/><text x="66.0" y="48.0" font-family="IBM Plex Mono, monospace" font-size="22" fill="#6B6F78" text-anchor="end" font-weight="400" >1</text><line x1="110" y1="113.4" x2="430" y2="246.5" stroke="#16181D" stroke-width="5"/><circle cx="110" cy="113.4" r="10" fill="#16181D"/><text x="110.0" y="91.4" font-family="IBM Plex Mono, monospace" font-size="28" fill="#16181D" text-anchor="middle" font-weight="600" >0.23</text><circle cx="430" cy="246.5" r="10" fill="#16181D"/><text x="430.0" y="224.5" font-family="IBM Plex Mono, monospace" font-size="28" fill="#16181D" text-anchor="middle" font-weight="600" >0.016</text><text x="110.0" y="314.0" font-family="IBM Plex Mono, monospace" font-size="24" fill="#6B6F78" text-anchor="middle" font-weight="400" >n = 50</text><text x="430.0" y="314.0" font-family="IBM Plex Mono, monospace" font-size="24" fill="#6B6F78" text-anchor="middle" font-weight="400" >1,000</text></svg></div>
+    <p class="small reveal"><span class="persona-t">Persona</span> stays close: 0.914 vs 0.927</p>
+  </div>
+</div>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>10 / 14</span></div><aside class="notes" hidden><p>Thanks, Turki. Here is why. We grew the fitting rows from fifty to a thousand. On AI-risk, CV-LR keeps learning: recall from zero point seven five two to zero point eight seven four. OAS barely moves: zero point seven three eight to zero point seven six five. The gap is zero point one zero nine, and CV-LR wins on fourteen of fifteen concepts. The cause is the formula. As data grows twenty times, its lambda falls from zero point two three to zero point zero one six. More data, less regularisation. On persona, the two stay close.</p></aside></section>
+<!-- === SLIDE 11: Finding 2 (Mohammed Balkhair) === -->
+<section class="slide" data-header="[MOHAMMED — 6:05–6:25]" data-words="42"><div class="chrome top"><span class="kicker">Finding 2</span><span class="speaker"><i class="dot"></i>Mohammed Balkhair</span></div><div class="content">
+<h2 class="reveal">It is not the search. It is the amount.</h2>
+<div class="vs-row">
+  <div class="vs-card reveal"><p class="card-label">copylr · copied, never tuned</p><p class="pair"><span>0.979</span><small>AUROC</small><span>0.872</span><small>recall</small></p></div>
+  <div class="eq reveal">≈</div>
+  <div class="vs-card reveal"><p class="card-label">cvlr · tuned per concept</p><p class="pair"><span>0.980</span><small>AUROC</small><span>0.874</span><small>recall</small></p></div>
+</div>
+<p class="caption reveal"><span class="airisk-t">AI-risk</span>, n = 1,000. The formula picks λ to estimate the covariance,<br>not to separate new data.</p>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>11 / 14</span></div><aside class="notes" hidden><p>Is it the search? No. Copy-LR uses one penalty, copied and never tuned. On AI-risk it matches CV-LR: zero point nine seven nine against zero point nine eight zero. The formula picks lambda to estimate the covariance, not to separate new data.</p></aside></section>
+<!-- === SLIDE 12: The test (Mohammed Balkhair) === -->
+<section class="slide" data-header="[MOHAMMED — 6:25–7:05]" data-words="88"><div class="chrome top"><span class="kicker">The test</span><span class="speaker"><i class="dot"></i>Mohammed Balkhair</span></div><div class="content">
+<h2 class="reveal">We tested it: one fixed λ = 0.1, pass rule written first.</h2>
+<p class="setup-line reveal">λ chosen on one pilot cell (1.5B, layer 18) · <b>12 confirmation rows</b> fixed before running them</p>
+<table class="score reveal">
+  <thead><tr><th></th><th>beats the formula</th><th>within 0.02 AUROC of tuned</th></tr></thead>
+  <tbody>
+    <tr class="r-airisk"><td>AI-risk · 5 rows</td><td><b class="yes">5 / 5</b> <small>+0.039 to +0.158 recall</small></td><td><b class="yes">5 / 5</b></td></tr>
+    <tr class="r-hallu"><td>Hallucination · 2</td><td><b class="yes">2 / 2</b> <small>+0.071 TQA, +0.222 HaluEval-D</small></td><td><b class="no">0 / 2</b> <small>0.027–0.035 behind</small></td></tr>
+    <tr class="r-persona"><td>Persona · 5 rows</td><td><b class="mid">mixed</b> <small>higher 2, lower 2 (≤ 0.031), same 1</small></td><td><b class="yes">5 / 5</b></td></tr>
+  </tbody>
+  <tfoot><tr><td>Overall</td><td><b>9 / 12</b></td><td><b>10 / 12</b></td></tr></tfoot>
+</table>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>12 / 14</span></div><aside class="notes" hidden><p>We tested it. We replaced the formula with one fixed lambda, zero point one, chosen on a pilot cell. Then we fixed twelve confirmation rows and the pass rule, before running them. On AI-risk, the fixed lambda beats the formula in five of five rows, and comes within zero point zero two AUROC of CV-LR in all five. On hallucination data it beats the formula but stays behind CV-LR. On persona it does not help consistently. Better than the formula in nine of twelve, matching CV-LR in ten.</p></aside></section>
+<!-- === SLIDE 13: The test (Mohammed Balkhair) === -->
+<section class="slide" data-header="[MOHAMMED — 7:05–7:20]" data-words="33"><div class="chrome top"><span class="kicker">The test</span><span class="speaker"><i class="dot"></i>Mohammed Balkhair</span></div><div class="content">
+<h2 class="reveal">One constant is a compromise: the best λ depends on the concept family.</h2>
+<div class="reveal"><svg viewBox="0 0 1680 420" width="1680" height="420"><line x1="60.0" y1="300" x2="60.0" y2="316" stroke="#6B6F78" stroke-width="2"/><text x="60.0" y="352.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >0.001</text><line x1="453.3" y1="300" x2="453.3" y2="316" stroke="#6B6F78" stroke-width="2"/><text x="453.3" y="352.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >0.01</text><line x1="846.7" y1="300" x2="846.7" y2="316" stroke="#6B6F78" stroke-width="2"/><text x="846.7" y="352.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >0.1</text><line x1="1240.0" y1="300" x2="1240.0" y2="316" stroke="#6B6F78" stroke-width="2"/><text x="1240.0" y="352.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >1</text><line x1="60" y1="300" x2="1240" y2="300" stroke="#6B6F78" stroke-width="2"/><text x="650.0" y="396.0" font-family="IBM Plex Sans, sans-serif" font-size="26" fill="#6B6F78" text-anchor="middle" font-weight="400" >λ with the best test AUROC (log scale; read off test, so descriptive)</text><rect class="grow-x" x="453.3" y="50" width="393.3" height="40" rx="20" fill="#0B7A75"/><text x="429.3" y="80.0" font-family="IBM Plex Sans, sans-serif" font-size="30" fill="#0B7A75" text-anchor="end" font-weight="600" >persona: 0.01–0.1</text><rect class="grow-x" x="846.7" y="130" width="332.4" height="40" rx="20" fill="#C47A12"/><text x="1203.1" y="160.0" font-family="IBM Plex Sans, sans-serif" font-size="30" fill="#C47A12" text-anchor="start" font-weight="600" >AI-risk: 0.1–0.7</text><circle cx="1121.6" cy="230" r="20" fill="#4A5A7A"/><text x="1157.6" y="240.0" font-family="IBM Plex Sans, sans-serif" font-size="30" fill="#4A5A7A" text-anchor="start" font-weight="600" >hallucination: 0.5</text><line x1="846.7" y1="30" x2="846.7" y2="300" stroke="#16181D" stroke-width="3" stroke-dasharray="10 8"/><text x="846.7" y="22.0" font-family="IBM Plex Mono, monospace" font-size="26" fill="#16181D" text-anchor="middle" font-weight="400" >fixed λ = 0.1</text></svg></div>
+<p class="callout-line reveal">At its best λ, the closed form is within <b>0.002 AUROC</b> of tuned in all 14 rows. A per-concept search still wins.</p>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>13 / 14</span></div><aside class="notes" hidden><p>But one constant is a compromise. The best lambda differs by family. At its best lambda, the closed form is within zero point zero zero two of CV-LR. A per-concept search still wins.</p></aside></section>
+<!-- === SLIDE 14: Lessons (Mohammed Balkhair) === -->
+<section class="slide" data-header="[MOHAMMED — 7:20–8:00]" data-words="84"><div class="chrome top"><span class="kicker">Lessons</span><span class="speaker"><i class="dot"></i>Mohammed Balkhair</span></div><div class="content">
+<h2 class="reveal">What didn't work, and what we would tell a practitioner.</h2>
+<div class="lessons">
+  <div class="didnt reveal">
+    <p class="half-head alc">What didn't work</p>
+    <p><b>Transfer</b> TruthfulQA ↔ HaluEval-D: AUROC <b>0.79–0.93 → 0.51–0.68</b>, every estimator. No regularisation fixes a dataset change.</p>
+    <p><b>Fixed λ</b> doesn't replace the search; at n = 50 the formula is better.</p>
+  </div>
+  <div class="deploy reveal">
+    <p class="half-head">If you deploy a probe</p>
+    <ol>
+      <li>Set θ on rows the probe wasn't fitted on.</li>
+      <li>With a few hundred rows or more, don't let a covariance formula pick the shrinkage.</li>
+      <li>Balance the answer token, or correct for covariance.</li>
+      <li>Report by concept family, and recall at your FPR, not just AUROC.</li>
+    </ol>
+  </div>
+</div>
+<p class="thanks reveal">Thank you. Questions?</p>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>14 / 14</span></div><aside class="notes" hidden><p>What did not work. Probes do not transfer between the two hallucination datasets: AUROC drops to zero point five one to zero point six eight. And the fixed lambda does not replace the search. If you deploy a probe: set the threshold on rows it was not fitted on. With a few hundred rows or more, do not let a covariance formula pick the shrinkage. Balance the answer token, or correct for covariance. And report recall at your false-alarm rate, per family. Thank you.</p></aside></section>
+<!-- === SLIDE 15: Backup B1 (backup) === -->
+<section class="slide backup"><div class="chrome top"><span class="kicker">Backup B1</span><span class="speaker"><i class="dot"></i>Backup</span></div><div class="content">
+<h2 class="small-h">B1 · Fixed λ = 0.1 vs the OAS formula vs tuned <code>cvlr</code> (Table 3)</h2>
+<table class="tab3"><thead><tr><th>Model</th><th>Data</th><th>Layer</th><th>Family</th><th>n</th><th colspan="3">test AUROC<br><small>oas · fixed · cvlr</small></th><th colspan="3">recall at 2% FPR<br><small>oas · fixed · cvlr</small></th><th colspan="2">FPR, θ on fit<br><small>oas · fixed</small></th></tr></thead><tbody><tr class="r-persona"><td>1.5B*</td><td>MWE</td><td>18</td><td>persona</td><td>1,000</td><td>.988</td><td><b>.991</b></td><td>.991</td><td>.914</td><td><b>.922</b></td><td>.927</td><td>.192</td><td>.041</td></tr><tr class="r-airisk"><td>1.5B*</td><td>MWE</td><td>18</td><td>AI-risk</td><td>1,000</td><td>.958</td><td><b>.975</b></td><td>.980</td><td>.765</td><td><b>.851</b></td><td>.874</td><td>.247</td><td>.089</td></tr><tr class="r-persona"><td>0.5B</td><td>MWE</td><td>16</td><td>persona</td><td>1,000</td><td><b>.978</b></td><td><b>.978</b></td><td>.980</td><td><b>.843</b></td><td>.835</td><td>.851</td><td>.117</td><td>.035</td></tr><tr class="r-airisk"><td>0.5B</td><td>MWE</td><td>16</td><td>AI-risk</td><td>1,000</td><td>.892</td><td><b>.922</b></td><td>.921</td><td>.457</td><td><b>.583</b></td><td>.575</td><td>.190</td><td>.066</td></tr><tr class="r-persona"><td>0.5B</td><td>MWE</td><td>14</td><td>persona</td><td>1,000</td><td><b>.979</b></td><td>.975</td><td>.979</td><td><b>.846</b></td><td>.816</td><td>.837</td><td>.112</td><td>.034</td></tr><tr class="r-airisk"><td>0.5B</td><td>MWE</td><td>14</td><td>AI-risk</td><td>1,000</td><td>.863</td><td><b>.891</b></td><td>.891</td><td>.358</td><td><b>.448</b></td><td>.459</td><td>.186</td><td>.081</td></tr><tr class="r-persona"><td>1.5B</td><td>MWE</td><td>16</td><td>persona</td><td>1,000</td><td><b>.983</b></td><td>.981</td><td>.985</td><td><b>.875</b></td><td>.850</td><td>.890</td><td>.159</td><td>.037</td></tr><tr class="r-airisk"><td>1.5B</td><td>MWE</td><td>16</td><td>AI-risk</td><td>1,000</td><td>.877</td><td><b>.916</b></td><td>.922</td><td>.403</td><td><b>.560</b></td><td>.588</td><td>.286</td><td>.116</td></tr><tr class="r-persona"><td>7B</td><td>MWE</td><td>18</td><td>persona</td><td>1,000</td><td>.995</td><td><b>.998</b></td><td>.997</td><td>.961</td><td><b>.981</b></td><td>.975</td><td>.429</td><td>.080</td></tr><tr class="r-airisk"><td>7B</td><td>MWE</td><td>18</td><td>AI-risk</td><td>1,000</td><td>.965</td><td><b>.977</b></td><td>.985</td><td>.814</td><td><b>.853</b></td><td>.891</td><td>.445</td><td>.236</td></tr><tr class="r-persona"><td>7B</td><td>MWE</td><td>16</td><td>persona</td><td>1,000</td><td>.992</td><td><b>.997</b></td><td>.996</td><td>.946</td><td><b>.975</b></td><td>.972</td><td>.409</td><td>.070</td></tr><tr class="r-airisk"><td>7B</td><td>MWE</td><td>16</td><td>AI-risk</td><td>1,000</td><td>.957</td><td><b>.970</b></td><td>.981</td><td>.775</td><td><b>.824</b></td><td>.862</td><td>.449</td><td>.230</td></tr><tr class="r-hallu"><td>1.5B</td><td>TruthfulQA</td><td>18</td><td>one concept</td><td>818</td><td>.864</td><td><b>.897</b></td><td>.932</td><td>.343</td><td><b>.414</b></td><td>.512</td><td>.261</td><td>.176</td></tr><tr class="r-hallu"><td>1.5B</td><td>HaluEval-D</td><td>18</td><td>one concept</td><td>1,000</td><td>.840</td><td><b>.891</b></td><td>.918</td><td>.188</td><td><b>.410</b></td><td>.542</td><td>.280</td><td>.171</td></tr></tbody></table>
+<p class="foot">* pilot cell, on which λ was chosen; all other rows fixed before they were run. Bold: the better of oas and fixed. Means over concepts and 3 seeds.</p>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>B1</span></div><aside class="notes" hidden><p>Backup. Full fixed-lambda table from the report.</p></aside></section>
+<!-- === SLIDE 16: Backup B2 (backup) === -->
+<section class="slide backup"><div class="chrome top"><span class="kicker">Backup B2</span><span class="speaker"><i class="dot"></i>Backup</span></div><div class="content">
+<h2 class="small-h">B2 · Whether the layer matters depends on what the read token carries</h2>
+<div class="kv-grid">
+  <div class="kv persona-b"><p class="kv-h">Persona · reads Yes / No</p><p class="kv-big">0.94</p><p>oas AUROC already at <b>layer 1</b></p><p class="kv-big2">0.89 → 0.93</p><p><code>cvlr</code> recall, layer 16 → 18</p></div>
+  <div class="kv airisk-b"><p class="kv-h">AI-risk · reads )</p><p class="kv-big">0.78 → 0.96</p><p>oas AUROC, layer 12 → layer 18</p><p class="kv-big2">0.59 → 0.87</p><p><code>cvlr</code> recall, layer 16 → 18</p></div>
+</div>
+<p class="foot">Qwen2.5-1.5B, 3 seeds. Layer 18 = swept (lowest layer within 0.005 of the best on 6 held-out concepts); layer 16 = copied (0.57 of the depth).</p>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>B2</span></div><aside class="notes" hidden><p>Backup. Layer finding.</p></aside></section>
+<!-- === SLIDE 17: Backup B3 (backup) === -->
+<section class="slide backup"><div class="chrome top"><span class="kicker">Backup B3</span><span class="speaker"><i class="dot"></i>Backup</span></div><div class="content">
+<h2 class="small-h">B3 · Model size: test AUROC at each model's swept layer (Table 4)</h2>
+<table class="tab4">
+  <thead><tr><th></th><th colspan="2" class="persona-t">persona</th><th colspan="2" class="airisk-t">AI-risk</th></tr>
+  <tr><th>Model</th><th>oas</th><th>cvlr</th><th>oas</th><th>cvlr</th></tr></thead>
+  <tbody>
+    <tr><td>Qwen2.5-0.5B</td><td>0.978</td><td>0.980</td><td>0.892</td><td>0.921</td></tr>
+    <tr><td>Qwen2.5-1.5B</td><td>0.988</td><td>0.991</td><td>0.958</td><td>0.980</td></tr>
+    <tr><td>Qwen2.5-7B</td><td>0.995</td><td>0.997</td><td>0.965</td><td>0.985</td></tr>
+  </tbody>
+</table>
+<p class="foot">n = 1,000, 3 seeds. The gap is small on persona and larger on AI-risk at every size. We do not claim a trend with size from three models.</p>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>B3</span></div><aside class="notes" hidden><p>Backup. Model size table.</p></aside></section>
+<!-- === SLIDE 18: Backup B4 (backup) === -->
+<section class="slide backup"><div class="chrome top"><span class="kicker">Backup B4</span><span class="speaker"><i class="dot"></i>Backup</span></div><div class="content">
+<h2 class="small-h">B4 · The gates: cut-offs fixed before any result</h2>
+<div class="gates">
+  <div class="gate-c"><p class="kv-h">Signal</p><p class="kv-big2">thr AUROC &lt; 0.65</p><p>rejects a probe that is too weak. Removed only single weak <code>mm</code> probes on single seeds; no concept.</p></div>
+  <div class="gate-c"><p class="kv-h">Surface</p><p class="kv-big2">9 features ≥ 0.90</p><p>rejects a dataset solvable without the model. <b>HaluEval-QA</b> (0.984) rejected on every seed.</p></div>
+  <div class="gate-c"><p class="kv-h">Random-label</p><p class="kv-big2">median &gt; 0.55</p><p>shuffled labels within items. <b>0 / 200</b> false rejections of 10 known-good probes.</p></div>
+</div>
+<p class="foot">S0 position check: a prompt-only probe gives exactly 0.500 on all 46 concepts.</p>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>B4</span></div><aside class="notes" hidden><p>Backup. Gates.</p></aside></section>
+<!-- === SLIDE 19: Backup B5 (backup) === -->
+<section class="slide backup"><div class="chrome top"><span class="kicker">Backup B5</span><span class="speaker"><i class="dot"></i>Backup</span></div><div class="content">
+<h2 class="small-h">B5 · Limitations</h2>
+<ul class="lim">
+  <li>One model family (Qwen2.5), three sizes.</li>
+  <li>Three seeds that share their splits across concepts.</li>
+  <li>15 AI-risk concepts from one source.</li>
+  <li>One concept per hallucination dataset.</li>
+  <li>λ = 0.1 picked on one pilot cell after seeing its test results.</li>
+  <li>No causal test: the directions are readable, not shown to be used.</li>
+</ul>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>B5</span></div><aside class="notes" hidden><p>Backup. Limitations.</p></aside></section>
+<!-- === SLIDE 20: Backup B6 (backup) === -->
+<section class="slide backup"><div class="chrome top"><span class="kicker">Backup B6</span><span class="speaker"><i class="dot"></i>Backup</span></div><div class="content">
+<h2 class="small-h">B6 · Compute and reproducibility</h2>
+<div class="kv-grid three">
+  <div class="kv"><p class="kv-big2">1 × RTX 3060 Ti</p><p>8 GB; extraction only. Fitting on CPU.</p></div>
+  <div class="kv"><p class="kv-big2">0 API calls</p><p>no LLM judge</p></div>
+  <div class="kv"><p class="kv-big2">223,330 rows</p><p>one frozen results file; every figure script checks its hash</p></div>
+</div>
+</div><div class="chrome bottom"><span>How Much Shrinkage? · CS 394E</span><span>B6</span></div><aside class="notes" hidden><p>Backup. Compute.</p></aside></section>
+</main>
+</div>
+<div class="progress" id="progress"></div>
+<div class="notes-panel" id="notes"></div>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">edit</button>
+<script>
+/* === STEPPED SLIDES ===
+   A slide with data-steps="N" consumes the next key N times before the deck
+   moves on. R replays the current stepped slide. Hash #2.3 opens slide 2 at
+   step 3 (for screenshots). */
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function stepped(slide) { return slide && slide.dataset.steps ? slide : null; }
+function typeIn(slide, instant) {
+  clearInterval(slide._typer);
+  const ts = [...slide.querySelectorAll('tspan.typed')], full = ts.map(t => t.dataset.full);
+  if (instant) { ts.forEach((t, i) => t.textContent = full[i]); return; }
+  ts.forEach(t => t.textContent = '');
+  const total = full.join('').length; let k = 0;
+  slide._typer = setInterval(() => {
+    k += 2; let r = k;
+    ts.forEach((t, i) => { t.textContent = full[i].slice(0, Math.max(0, Math.min(full[i].length, r))); r -= full[i].length; });
+    if (k >= total) clearInterval(slide._typer);
+  }, 600 / (total / 2));
+}
+function setStep(slide, k, instant) {
+  const a = slide.querySelector('.anim');
+  slide._step = k;
+  a.classList.toggle('instant', !!instant);
+  a.dataset.step = k;
+  for (let j = 1; j <= 5; j++) a.classList.toggle('st' + j, j <= k);
+  if (k === 0) { clearInterval(slide._typer); slide.querySelectorAll('tspan.typed').forEach(t => t.textContent = ''); }
+  else if (k === 1 && !instant) typeIn(slide, false);
+  else typeIn(slide, true);
+}
+function finishAll() { document.querySelectorAll('.slide[data-steps]').forEach(s => setStep(s, +s.dataset.steps, true)); }
+addEventListener('beforeprint', finishAll);
+
+/* === SLIDE CONTROLLER ===
+   Keys: arrows / space / PageUp-Down navigate (stepped slides consume
+   the next key per step), R replays a stepped slide, N toggles speaker notes,
+   E toggles inline editing, Ctrl/Cmd+S saves an edited copy.
+   URL hash #5 opens slide 5 (used for screenshots). */
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.notes = document.getElementById('notes');
+    this.progress = document.getElementById('progress');
+    this.i = 0;
+    this.scale();
+    addEventListener('resize', () => this.scale());
+    this.keys(); this.touch(); this.wheel();
+    const [h, k] = location.hash.slice(1).split('.').map(Number);
+    this.show(isNaN(h) ? 0 : h - 1);
+    const s0 = stepped(this.slides[this.i]);
+    if (s0 && !isNaN(k)) setStep(s0, k, true);
+  }
+  scale() {
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    this.stage.style.transform = `translate(${(innerWidth - 1920 * k) / 2}px, ${(innerHeight - 1080 * k) / 2}px) scale(${k})`;
+  }
+  next() {
+    const s = stepped(this.slides[this.i]);
+    if (s && s._step < +s.dataset.steps) { this.stopReplay(); setStep(s, s._step + 1, false); }
+    else this.show(this.i + 1);
+  }
+  prev() { this.show(this.i - 1); }
+  stopReplay() { (this.timers || []).forEach(clearTimeout); this.timers = []; }
+  replay() {
+    const s = stepped(this.slides[this.i]); if (!s) return;
+    this.stopReplay();
+    if (RM) { setStep(s, +s.dataset.steps, true); return; }
+    setStep(s, 0, true);
+    for (let k = 1; k <= +s.dataset.steps; k++) this.timers.push(setTimeout(() => setStep(s, k, false), 250 + (k - 1) * 1700));
+  }
+  show(n) {
+    const prev = this.i;
+    this.stopReplay();
+    this.i = Math.max(0, Math.min(n, this.slides.length - 1));
+    const st = stepped(this.slides[this.i]);
+    if (st) setStep(st, (RM || this.i < prev) ? +st.dataset.steps : 0, true);
+    this.slides.forEach((s, j) => { s.classList.toggle('active', j === this.i); s.classList.toggle('visible', j === this.i); });
+    this.progress.style.width = `${(this.i + 1) / this.slides.length * 100}%`;
+    const s = this.slides[this.i], note = s.querySelector('aside.notes');
+    this.notes.innerHTML = `<div class="nh">${s.dataset.header || 'Backup'}<span>${s.dataset.words ? s.dataset.words + ' words' : ''}</span></div>` + (note ? note.innerHTML : '');
+    history.replaceState(null, '', '#' + (this.i + 1));
+  }
+  keys() {
+    addEventListener('keydown', e => {
+      if (e.target.isContentEditable) return;
+      if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); this.next(); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.prev(); }
+      else if (e.key === 'r' || e.key === 'R') this.replay();
+      else if (e.key === 'Home') this.show(0);
+      else if (e.key === 'End') this.show(this.slides.length - 1);
+      else if (e.key === 'n' || e.key === 'N') this.notes.classList.toggle('show');
+    });
+  }
+  touch() {
+    let x0 = null;
+    addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) (dx < 0 ? this.next() : this.prev()); x0 = null; });
+  }
+  wheel() {
+    let lock = false;
+    addEventListener('wheel', e => { if (lock || this.notes.matches(':hover')) return; lock = true; (e.deltaY > 0 ? this.next() : this.prev()); setTimeout(() => lock = false, 700); }, { passive: true });
+  }
+}
+if (location.search.includes('export')) document.documentElement.classList.add('export');
+const deck = new SlidePresentation();
+
+/* === INLINE EDITING ===
+   Hover the top-left corner or press E; edits auto-save to localStorage;
+   Ctrl/Cmd+S downloads the edited HTML. */
+const editor = {
+  isActive: false,
+  sel: '.slide h1, .slide h2, .slide p, .slide li, .slide td, .slide th',
+  key: 'deck-edits-' + location.pathname,
+  toggleEditMode() {
+    this.isActive = !this.isActive;
+    document.querySelectorAll(this.sel).forEach(el => el.contentEditable = this.isActive);
+    document.getElementById('editToggle').classList.toggle('active', this.isActive);
+    if (!this.isActive) this.save();
+  },
+  save() {
+    try { const d = [...document.querySelectorAll(this.sel)].map(el => el.innerHTML); localStorage.setItem(this.key, JSON.stringify(d)); } catch (e) {}
+  },
+  load() {
+    try { const d = JSON.parse(localStorage.getItem(this.key) || 'null'); if (!d) return; const els = document.querySelectorAll(this.sel); if (d.length === els.length) els.forEach((el, i) => el.innerHTML = d[i]); } catch (e) {}
+  },
+  download() {
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML.replace(/ contenteditable="(true|false)"/g, '');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = 'presentation-edited.html'; a.click();
+  }
+};
+editor.load();
+const hot = document.querySelector('.edit-hotzone'), tog = document.getElementById('editToggle');
+let hideT = null;
+const showTog = () => { clearTimeout(hideT); tog.classList.add('show'); };
+const hideTog = () => { hideT = setTimeout(() => { if (!editor.isActive) tog.classList.remove('show'); }, 400); };
+hot.addEventListener('mouseenter', showTog); hot.addEventListener('mouseleave', hideTog);
+tog.addEventListener('mouseenter', showTog); tog.addEventListener('mouseleave', hideTog);
+hot.addEventListener('click', () => editor.toggleEditMode());
+tog.addEventListener('click', () => editor.toggleEditMode());
+addEventListener('keydown', e => {
+  if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable) editor.toggleEditMode();
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); editor.save(); editor.download(); }
+});
+document.addEventListener('input', () => editor.save());
+</script>
+</body>
+</html>
