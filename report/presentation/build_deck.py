@@ -101,7 +101,7 @@ def chart_axis():
     g.append(svg_text(X(1) - 10, ya - 44, "mm: λ = 1", 30, INK, "end", weight=600))
     # end captions
     g.append(svg_text(x0, 40, "← trust the covariance: plain LDA", 30, ALARM, "start", weight=600))
-    g.append(svg_text(x0, 80, "fits its training rows too well (D ≥ 896 > n ≤ 1,000)", 26, MUTED, "start"))
+    g.append(svg_text(x0, 80, "fits its training rows too well (D = 1,536 > n ≤ 1,000)", 26, MUTED, "start"))
     g.append(svg_text(x0 + W, 40, "ignore the covariance: mass-mean →", 30, ALARM, "end", weight=600))
     g.append(svg_text(x0 + W, 80, "follows the token trap", 26, MUTED, "end"))
     return f'<svg viewBox="0 0 {Wt} {Ht}" width="{Wt}" height="{Ht}">{"".join(g)}</svg>'
@@ -426,7 +426,6 @@ slide(MOHAMMED, "Finding 2", 45, f"""
   <div class="reveal">{slope_learning()}</div>
   <div class="side">
     <p class="side-big reveal">gap <span class="airisk-t">0.109</span></p>
-    <p class="side-text reveal">95% CI [0.055, 0.171] · <code>cvlr</code> ahead in <b>14 / 15</b> concepts</p>
     <div class="inset reveal"><p class="inset-head">OAS formula λ on AI-risk falls as 1/n</p>{slope_lambda()}</div>
     <p class="small reveal"><span class="persona-t">Persona</span> stays close: 0.914 vs 0.927</p>
   </div>
