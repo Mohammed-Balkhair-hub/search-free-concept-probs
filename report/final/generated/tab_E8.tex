@@ -1,0 +1,25 @@
+% Written by report/final/build_numbers.py; do not edit.
+\begin{tabular}{llrlr ccc ccc cc}
+\toprule
+ & & & & & \multicolumn{3}{c}{test AUROC} & \multicolumn{3}{c}{recall at 2\% FPR} & \multicolumn{2}{c}{FPR, $\theta$ on fit} \\
+\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-13}
+Model & Data & Layer & Family & $n$ & \est{oas} & fixed & \est{cvlr} & \est{oas} & fixed & \est{cvlr} & \est{oas} & fixed \\
+\midrule
+1.5B$^\ast$ & MWE & 18 & persona & 1{,}000 & 0.988 & \textbf{0.991} & 0.991 & 0.914 & \textbf{0.922} & 0.927 & 0.192 & 0.041 \\
+1.5B$^\ast$ & MWE & 18 & AI-risk & 1{,}000 & 0.958 & \textbf{0.975} & 0.980 & 0.765 & \textbf{0.851} & 0.874 & 0.247 & 0.089 \\
+\midrule
+0.5B & MWE & 16 & persona & 1{,}000 & \textbf{0.978} & \textbf{0.978} & 0.980 & \textbf{0.843} & 0.835 & 0.851 & 0.117 & 0.035 \\
+0.5B & MWE & 16 & AI-risk & 1{,}000 & 0.892 & \textbf{0.922} & 0.921 & 0.457 & \textbf{0.583} & 0.575 & 0.190 & 0.066 \\
+0.5B & MWE & 14 & persona & 1{,}000 & \textbf{0.979} & 0.975 & 0.979 & \textbf{0.846} & 0.816 & 0.837 & 0.112 & 0.034 \\
+0.5B & MWE & 14 & AI-risk & 1{,}000 & 0.863 & \textbf{0.891} & 0.891 & 0.358 & \textbf{0.448} & 0.459 & 0.186 & 0.081 \\
+1.5B & MWE & 16 & persona & 1{,}000 & \textbf{0.983} & 0.981 & 0.985 & \textbf{0.875} & 0.850 & 0.890 & 0.159 & 0.037 \\
+1.5B & MWE & 16 & AI-risk & 1{,}000 & 0.877 & \textbf{0.916} & 0.922 & 0.403 & \textbf{0.560} & 0.588 & 0.286 & 0.116 \\
+7B & MWE & 18 & persona & 1{,}000 & 0.995 & \textbf{0.998} & 0.997 & 0.961 & \textbf{0.981} & 0.975 & 0.429 & 0.080 \\
+7B & MWE & 18 & AI-risk & 1{,}000 & 0.965 & \textbf{0.977} & 0.985 & 0.814 & \textbf{0.853} & 0.891 & 0.445 & 0.236 \\
+7B & MWE & 16 & persona & 1{,}000 & 0.992 & \textbf{0.997} & 0.996 & 0.946 & \textbf{0.975} & 0.972 & 0.409 & 0.070 \\
+7B & MWE & 16 & AI-risk & 1{,}000 & 0.957 & \textbf{0.970} & 0.981 & 0.775 & \textbf{0.824} & 0.862 & 0.449 & 0.230 \\
+\midrule
+1.5B & TruthfulQA & 18 & one concept & 818 & 0.864 & \textbf{0.897} & 0.932 & 0.343 & \textbf{0.414} & 0.512 & 0.261 & 0.176 \\
+1.5B & HaluEval-D & 18 & one concept & 1{,}000 & 0.840 & \textbf{0.891} & 0.918 & 0.188 & \textbf{0.410} & 0.542 & 0.280 & 0.171 \\
+\bottomrule
+\end{tabular}

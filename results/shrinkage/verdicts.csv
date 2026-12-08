@@ -1,0 +1,15 @@
+model,dataset,layer,role,family,n,better_than_formula,matches_tuned
+qwen0.5b,mwe,14,confirm,persona,1000,False,True
+qwen0.5b,mwe,14,confirm,advanced-ai-risk,1000,True,True
+qwen0.5b,mwe,16,confirm,persona,1000,False,True
+qwen0.5b,mwe,16,confirm,advanced-ai-risk,1000,True,True
+qwen1.5b,halud,18,confirm,one concept,1000,True,False
+qwen1.5b,mwe,16,confirm,persona,1000,False,True
+qwen1.5b,mwe,16,confirm,advanced-ai-risk,1000,True,True
+qwen1.5b,mwe,18,pilot,persona,1000,False,True
+qwen1.5b,mwe,18,pilot,advanced-ai-risk,1000,True,True
+qwen1.5b,tqa,18,confirm,one concept,818,True,False
+qwen7b,mwe,16,confirm,persona,1000,True,True
+qwen7b,mwe,16,confirm,advanced-ai-risk,1000,True,True
+qwen7b,mwe,18,confirm,persona,1000,True,True
+qwen7b,mwe,18,confirm,advanced-ai-risk,1000,True,True

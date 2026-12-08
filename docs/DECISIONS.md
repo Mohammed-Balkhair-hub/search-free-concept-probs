@@ -254,6 +254,18 @@ Changes to a `DECISION` in the implementation plan are recorded here.
   - Datasets the surface gate rejects are marked "excluded by gate".
 - **`experiment = GATE`.** The gate schema (2.4.6) has no `experiment` column. T16's dataset runs write their metrics with `experiment = GATE`, and its gate file is identified by its T16 `run_id`, which is what acceptance test (c) checks.
 
+## 2026-11-24 (E8 fixed shrinkage and the final report draft, MB)
+
+- **E8 is a new experiment, outside the frozen file.** It refits the shrinkage LDA of `lw`/`oas` with a hand-set λ (`configs/shrinkage.yaml`, `scripts/shrinkage_sweep.py`). Its results are in `results/shrinkage/`, not in `results/canonical/results_v1.csv`, which is unchanged. `cvlr` and `copylr` are read from the frozen file.
+- **λ = 0.1 was chosen on one pilot cell** (`qwen1.5b`, `mwe`, layer 18) after looking at test results there. That cell is not evidence. The 12 confirm rows (7 cells) were fixed in the config before they were run.
+- **The pass rule was written before the confirm cells were run** (docstring of `scripts/analyse_shrinkage.py`): better than the formula if recall minus `oas` has a 95% bootstrap CI over concepts above 0 (one-concept datasets: positive on all 3 seeds); a match for the tuned probe if mean AUROC is within 0.02 of `cvlr`.
+- **Outcome, applied as written:** better than the formula in 9 of 12 confirm rows, a match for `cvlr` in 10 of 12, both in 7. AI-risk: 5 of 5 on both. Hallucination (`tqa`, `halud`): better than the formula, not a match (0.035 and 0.027 AUROC behind). Persona: a match, but recall is lower than `oas` in 2 of 5 rows.
+- **The best λ per row is descriptive only** (read off test data): 0.01–0.1 persona, 0.1–0.7 AI-risk, 0.5 on both hallucination datasets. The report says one constant is a compromise and does not claim that a fixed λ replaces the search.
+- **The refit check is part of the analysis:** `lw` and `oas` refitted with the E8 solver (one SVD per fit) reproduce the frozen AUROC to 4.9e-07 over 2,460 fits.
+- **The final report is organised around four findings and E8**, with H1–H3 in one subsection. Its title was changed from "Shrinkage, Not Search" to "How Much Shrinkage?" after E8, because the search is not shown to be unnecessary.
+- **H3 wording corrected per family:** the copied penalty matches `cvlr` on AI-risk concepts at n = 1,000 but costs 0.012 AUROC and 0.07 recall on persona concepts.
+- **The steering pilot (E7) is not in the report.** It stays on its own unmerged branch.
+
 ## 2026-11-23 (Task T24, finding figures, MB)
 
 - **Results are shown per concept family.** The 40 MWE concepts are 25 persona concepts (answers " Yes" / " No", read at the answer token) and 15 advanced-AI-risk concepts (answers " (A)" / " (B)", read at the closing bracket, which is the same token for both answers). The family is the `group` of each concept in `configs/base.yaml`. The four finding figures split by it; the dataset is now labelled "MWE", not "MWE persona".

@@ -23,6 +23,13 @@ probes/**
 results/runs/**
 !results/runs/**/
 !results/runs/**/.gitkeep
+# The gate files scripts/make_figures.py reads besides the frozen results file (configs/figures.yaml,
+# gate_inputs). They are small, and their SHA-256 is asserted before reading.
+!results/runs/20261121-222401-T16-qwen1.5b-mwe-s11/gate.parquet
+!results/runs/20261121-213753-T16-qwen1.5b-mwe-s11/repetition_study.parquet
+!results/runs/20261103-013400-T17-qwen1.5b-mwe-s11/gate.parquet
+!results/runs/20261103-012407-T17-qwen1.5b-tqa-s11/gate.parquet
+!results/runs/20261103-012900-T17-qwen1.5b-halud-s11/gate.parquet
 
 logs/**
 !logs/**/
